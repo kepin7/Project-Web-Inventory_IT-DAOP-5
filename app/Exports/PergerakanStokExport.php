@@ -3,8 +3,9 @@
 namespace App\Exports;
 
 use App\Models\StockMovement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -15,13 +16,18 @@ use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 
-class PergerakanStokExport extends DefaultValueBinder implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithCustomValueBinder
+class PergerakanStokExport extends DefaultValueBinder implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithCustomValueBinder
 {
     private $rowNumber = 0;
 
     public function collection(): Collection
     {
-        return StockMovement::with('sparePart')->latest('date')->get();
+        return $this->query()->get();
+    }
+
+    public function query(): Builder
+    {
+        return StockMovement::with('sparePart')->latest('date')->orderByDesc('id');
     }
 
     public function headings(): array
@@ -74,7 +80,7 @@ class PergerakanStokExport extends DefaultValueBinder implements FromCollection,
 
     public function bindValue(Cell $cell, mixed $value): bool
     {
-        if (is_numeric($value) && strlen((string)$value) > 10) {
+        if (is_string($value)) {
             $cell->setValueExplicit($value, DataType::TYPE_STRING);
             return true;
         }

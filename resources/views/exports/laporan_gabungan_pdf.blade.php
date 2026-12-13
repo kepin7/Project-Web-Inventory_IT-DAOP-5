@@ -52,16 +52,6 @@
         </thead>
         <tbody>
             @foreach ($inventaris as $index => $item)
-            @php
-                $groupCount = \App\Models\SparePart::where('brand', $item->brand)->where('type', $item->type)->where('is_available', true)->count();
-                if ($groupCount == 0) {
-                    $statusText = 'Habis';
-                } elseif ($groupCount <= 3) {
-                    $statusText = 'Menipis';
-                } else {
-                    $statusText = 'Aman';
-                }
-            @endphp
             <tr>
                 <td>{{ $index + 1 }}</td>
                 <td>{{ $item->created_at->format('d/m/Y') }}</td>
@@ -72,7 +62,7 @@
                 <td>{{ $item->category->name ?? '-' }}</td>
                 <td>{{ $item->location->name ?? '-' }}</td>
                 <td>{{ $item->condition }}</td>
-                <td>{{ $statusText }}</td>
+                <td>{{ $item->groupedStockStatus() }}</td>
                 <td>{{ $item->description ?? '-' }}</td>
             </tr>
             @endforeach

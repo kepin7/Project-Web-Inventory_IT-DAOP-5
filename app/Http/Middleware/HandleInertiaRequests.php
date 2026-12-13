@@ -50,7 +50,9 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
-            'unreadNotificationCount' => Notification::unread()->count(),
+            'unreadNotificationCount' => fn () => $request->user()?->is_active
+                ? Notification::unread()->count()
+                : 0,
         ];
     }
 }

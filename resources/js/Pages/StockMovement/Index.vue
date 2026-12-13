@@ -224,7 +224,7 @@
                         <input
                             v-model="params.search"
                             type="text"
-                            placeholder="Cari pergerakan..."
+                            placeholder="Cari barang, PIC, atau ID transaksi"
                             class="border-0 bg-transparent py-2 px-2 text-sm font-medium focus:ring-0 text-gray-700 outline-none w-full md:w-[220px]"
                         />
                     </div>
@@ -268,9 +268,6 @@
                             class="bg-indigo-50/30 text-gray-500 uppercase text-[11px] font-bold tracking-wider"
                         >
                             <th class="px-4 py-3 border-b border-indigo-100/50">
-                                ID TRANSAKSI
-                            </th>
-                            <th class="px-4 py-3 border-b border-indigo-100/50">
                                 BARANG
                             </th>
                             <th class="px-4 py-3 border-b border-indigo-100/50">
@@ -311,32 +308,24 @@
                             class="hover:bg-gray-50/50 transition-colors"
                         >
                             <td
-                                class="px-4 py-3 whitespace-nowrap font-bold text-[#312e81]"
-                            >
-                                {{ tx.transaction_id }}
-                            </td>
-                            <td
-                                class="px-4 py-3 whitespace-nowrap font-medium text-gray-800"
+                                class="px-4 py-3 whitespace-nowrap font-semibold text-gray-800"
                             >
                                 <div v-if="tx.spare_part">
                                     {{ tx.spare_part.brand }} -
                                     {{ tx.spare_part.type }}
-                                    <div
-                                        v-if="tx.quantity > 1"
-                                        class="text-xs font-normal text-gray-400 mt-0.5"
-                                    >
-                                        (Multiple Items, View Details)
-                                    </div>
                                 </div>
                                 <div v-else>-</div>
+                                <div class="mt-0.5 text-xs font-normal font-mono text-gray-500">
+                                    {{ tx.transaction_id }}
+                                </div>
                             </td>
                             <td
-                                class="px-4 py-3 whitespace-nowrap text-gray-600 text-[13px] font-medium max-w-[150px] truncate"
+                                class="px-4 py-3 whitespace-nowrap text-gray-600 text-[13px] font-medium max-w-[180px]"
                             >
-                                <template v-if="tx.type === 'in'">
-                                    <span class="inline-flex items-center gap-1"
-                                        ><svg
-                                            class="w-3.5 h-3.5 text-gray-400"
+                                <template v-if="tx.location">
+                                    <div class="inline-flex items-start gap-1.5 min-w-0">
+                                        <svg
+                                            class="w-3.5 h-3.5 text-gray-400 mt-0.5 flex-shrink-0"
                                             fill="none"
                                             stroke="currentColor"
                                             viewBox="0 0 24 24"
@@ -348,8 +337,13 @@
                                                 d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
                                             ></path>
                                         </svg>
-                                        {{ tx.location?.name || "-" }}</span
-                                    >
+                                        <div class="min-w-0">
+                                            <div class="truncate">{{ tx.location.name || "-" }}</div>
+                                            <div v-if="tx.location.placement" class="text-[11px] font-normal text-gray-400 truncate">
+                                                {{ tx.location.placement }}
+                                            </div>
+                                        </div>
+                                    </div>
                                 </template>
                                 <template v-else>
                                     <span
@@ -397,7 +391,7 @@
                                             d="M19 14l-7 7m0 0l-7-7m7 7V3"
                                         ></path>
                                     </svg>
-                                    Stock In
+                                    Masuk
                                 </span>
                                 <span
                                     v-else
@@ -416,7 +410,7 @@
                                             d="M5 10l7-7m0 0l7 7m-7-7v18"
                                         ></path>
                                     </svg>
-                                    Stock Out
+                                    Keluar
                                 </span>
                             </td>
                             <td
@@ -445,8 +439,7 @@
                             <td class="px-4 py-3 whitespace-nowrap text-right">
                                 <button
                                     @click="viewDetails(tx.transaction_id)"
-                                    class="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
-                                    title="View Details"
+                                    class="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
                                 >
                                     <svg
                                         class="w-4 h-4"
@@ -467,6 +460,7 @@
                                             d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
                                         ></path>
                                     </svg>
+                                    Detail
                                 </button>
                             </td>
                         </tr>
@@ -476,7 +470,7 @@
                             "
                         >
                             <td
-                                colspan="9"
+                                colspan="8"
                                 class="px-4 py-8 text-center text-gray-400"
                             >
                                 Tidak ada data pergerakan stok.
@@ -575,9 +569,11 @@
                                     v-model="form.type"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]"
                                 >
-                                    <option value="in">Stock In (Masuk)</option>
                                     <option value="out">
-                                        Stock Out (Keluar)
+                                        Stock Out (Pinjam / Keluar)
+                                    </option>
+                                    <option value="in">
+                                        Stock In (Kembalikan / Masuk)
                                     </option>
                                 </select>
                                 <div
@@ -634,7 +630,7 @@
                                     class="block text-xs font-semibold text-gray-700 mb-1"
                                     >Nomor Kontrak
                                     <span class="text-gray-400 font-normal ml-1"
-                                        >(fleksibel / opsional)</span
+                                        >(opsional)</span
                                     ></label
                                 >
                                 <input
@@ -651,48 +647,82 @@
                                 </div>
                             </div>
 
-                            <div>
+                            <template v-if="form.type === 'in'">
+                                <div>
+                                    <label
+                                        class="block text-xs font-semibold text-gray-700 mb-1"
+                                    >
+                                        Area Penempatan Penerimaan
+                                        <span class="text-red-500">*</span>
+                                    </label>
+                                    <select
+                                        v-model="selectedPlacement"
+                                        @change="onPlacementChange"
+                                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]"
+                                        required
+                                    >
+                                        <option value="" disabled>
+                                            Pilih Area Penempatan...
+                                        </option>
+                                        <option
+                                            v-for="area in availablePlacements"
+                                            :key="area"
+                                            :value="area"
+                                        >
+                                            {{ area }}
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label
+                                        class="block text-xs font-semibold text-gray-700 mb-1"
+                                    >
+                                        Gudang Penerimaan
+                                        <span class="text-red-500">*</span>
+                                    </label>
+                                    <select
+                                        v-model="form.location_id"
+                                        :disabled="!selectedPlacement"
+                                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81] disabled:bg-gray-50 disabled:text-gray-400"
+                                        required
+                                    >
+                                        <option value="" disabled>
+                                            {{ selectedPlacement ? "Pilih Gudang..." : "Pilih Area Penempatan dulu" }}
+                                        </option>
+                                        <option
+                                            v-for="loc in filteredLocationsByPlacement"
+                                            :key="loc.id"
+                                            :value="loc.id"
+                                        >
+                                            {{ loc.name }}
+                                        </option>
+                                    </select>
+                                    <div
+                                        v-if="form.errors.location_id"
+                                        class="text-red-500 text-xs mt-1"
+                                    >
+                                        {{ form.errors.location_id }}
+                                    </div>
+                                </div>
+                            </template>
+
+                            <div v-else>
                                 <label
                                     class="block text-xs font-semibold text-gray-700 mb-1"
                                 >
-                                    {{
-                                        form.type === "in"
-                                            ? "Lokasi Penerimaan"
-                                            : "Lokasi Tujuan"
-                                    }}
-                                    <span class="text-red-500">*</span>
+                                    Lokasi Tujuan
+                                    <span v-if="!isTransferLocationFilled" class="text-red-500">*</span>
+                                    <span v-else class="text-gray-400 font-normal ml-1">(nonaktif)</span>
                                 </label>
-                                <select
-                                    v-if="form.type === 'in'"
-                                    v-model="form.location_id"
-                                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]"
-                                    required
-                                >
-                                    <option value="" disabled>
-                                        Pilih Lokasi...
-                                    </option>
-                                    <option
-                                        v-for="loc in locations"
-                                        :key="loc.id"
-                                        :value="loc.id"
-                                    >
-                                        {{ loc.name }}
-                                    </option>
-                                </select>
                                 <input
-                                    v-else
                                     type="text"
                                     v-model="form.destination"
-                                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]"
-                                    placeholder="Dipinjam ke lokasi mana..."
-                                    required
+                                    :disabled="isTransferLocationFilled"
+                                    :required="!isTransferLocationFilled"
+                                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81] disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                                    :placeholder="isTransferLocationFilled ? 'Dinonaktifkan karena Lokasi Pemindahan dipilih' : 'Dipinjam ke lokasi mana...'"
                                 />
-                                <div
-                                    v-if="form.errors.location_id"
-                                    class="text-red-500 text-xs mt-1"
-                                >
-                                    {{ form.errors.location_id }}
-                                </div>
                                 <div
                                     v-if="form.errors.destination"
                                     class="text-red-500 text-xs mt-1"
@@ -711,15 +741,127 @@
                                     v-model.number="form.quantity"
                                     type="number"
                                     min="1"
+                                    :max="maxAllowedQuantity ?? undefined"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]"
                                     placeholder="1"
                                     required
                                 />
                                 <div
+                                    v-if="quantityExceedsLimit"
+                                    class="text-red-500 text-xs mt-1"
+                                >
+                                    Maksimal {{ maxAllowedQuantity }} unit ({{
+                                        form.type === "in"
+                                            ? "sedang dipinjam"
+                                            : "stok tersedia"
+                                    }}).
+                                </div>
+                                <div
+                                    v-else-if="maxAllowedQuantity !== null"
+                                    class="text-[11px] text-gray-400 mt-1"
+                                >
+                                    Maks. {{ maxAllowedQuantity }} unit ({{
+                                        form.type === "in"
+                                            ? "sedang dipinjam"
+                                            : "stok tersedia"
+                                    }})
+                                </div>
+                                <div
                                     v-if="form.errors.quantity"
                                     class="text-red-500 text-xs mt-1"
                                 >
                                     {{ form.errors.quantity }}
+                                </div>
+                            </div>
+
+                            <!-- Container Lokasi Pemindahan (Stock Out, opsional & mutually exclusive with Lokasi Tujuan) -->
+                            <div
+                                v-if="form.type === 'out'"
+                                :class="[
+                                    'md:col-span-2 rounded-xl border p-4 transition-all',
+                                    isDestinationFilled
+                                        ? 'bg-gray-100/80 border-gray-200 opacity-60 cursor-not-allowed'
+                                        : isTransferLocationFilled
+                                            ? 'bg-indigo-50/40 border-indigo-200'
+                                            : 'bg-gray-50/70 border-gray-200',
+                                ]"
+                            >
+                                <div class="flex items-start justify-between gap-3 mb-3">
+                                    <div>
+                                        <div class="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                                            Lokasi Pemindahan
+                                            <span class="text-gray-400 font-normal">(opsional)</span>
+                                        </div>
+                                        <p class="text-[11px] text-gray-500 mt-0.5">
+                                            {{
+                                                isDestinationFilled
+                                                    ? "Dinonaktifkan karena Lokasi Tujuan sudah diisi."
+                                                    : "Pilih Area Penempatan dan Lokasi Gudang jika barang dipindahkan ke gudang lain. Mengisi bagian ini menonaktifkan Lokasi Tujuan."
+                                            }}
+                                        </p>
+                                    </div>
+                                    <button
+                                        v-if="isTransferLocationFilled && !isDestinationFilled"
+                                        type="button"
+                                        @click="clearTransferLocation"
+                                        class="px-2.5 py-1 text-[11px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-md transition-colors flex-shrink-0"
+                                    >
+                                        Reset
+                                    </button>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                            Area Penempatan
+                                        </label>
+                                        <select
+                                            v-model="selectedPlacement"
+                                            @change="onPlacementChange"
+                                            :disabled="isDestinationFilled"
+                                            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:ring-[#312e81] focus:border-[#312e81] disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                                        >
+                                            <option value="">
+                                                Pilih Area Penempatan...
+                                            </option>
+                                            <option
+                                                v-for="area in availablePlacements"
+                                                :key="area"
+                                                :value="area"
+                                            >
+                                                {{ area }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                            Lokasi Gudang
+                                        </label>
+                                        <select
+                                            v-model="form.location_id"
+                                            :disabled="isDestinationFilled || !selectedPlacement"
+                                            :required="selectedPlacement !== '' && !isDestinationFilled"
+                                            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:ring-[#312e81] focus:border-[#312e81] disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                                        >
+                                            <option value="" disabled>
+                                                {{ selectedPlacement ? "Pilih Lokasi Gudang..." : "Pilih Area Penempatan dulu" }}
+                                            </option>
+                                            <option
+                                                v-for="loc in filteredLocationsByPlacement"
+                                                :key="loc.id"
+                                                :value="loc.id"
+                                            >
+                                                {{ loc.name }}
+                                            </option>
+                                        </select>
+                                        <div
+                                            v-if="form.errors.location_id"
+                                            class="text-red-500 text-xs mt-1"
+                                        >
+                                            {{ form.errors.location_id }}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -775,10 +917,10 @@
                                     <option value="">Semua Kategori</option>
                                     <option
                                         v-for="cat in availableCategories"
-                                        :key="cat"
-                                        :value="cat"
+                                        :key="cat.id"
+                                        :value="cat.id"
                                     >
-                                        {{ cat }}
+                                        {{ cat.name }}
                                     </option>
                                 </select>
                             </div>
@@ -787,7 +929,7 @@
                                 class="border border-gray-200 rounded-lg h-48 overflow-y-auto bg-gray-50/50 p-2 space-y-1 scrollbar-thin"
                             >
                                 <label
-                                    v-for="item in filteredSpareParts"
+                                    v-for="item in stockItems"
                                     :key="item.id"
                                     class="flex items-start gap-3 p-2 hover:bg-white rounded border border-transparent hover:border-gray-200 cursor-pointer transition-colors"
                                 >
@@ -795,6 +937,7 @@
                                         type="checkbox"
                                         :value="item.id"
                                         v-model="form.spare_part_ids"
+                                        @change="rememberSelection(item, $event.target.checked)"
                                         class="mt-1 text-[#312e81] rounded focus:ring-[#312e81]"
                                     />
                                     <div class="flex-1">
@@ -819,30 +962,54 @@
                                                 >{{ item.condition }}</span
                                             >
                                         </div>
-                                        <div class="text-xs text-gray-500">
-                                            SN:
-                                            {{ item.serial_number || "N/A" }} |
-                                            INV:
-                                            {{ item.inventory_number || "N/A" }}
-                                            <span v-if="item.category"
-                                                >|
-                                                {{ item.category.name }}</span
+                                        <div class="text-xs text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                                            <span>
+                                                SN: {{ item.serial_number || "N/A" }} | INV: {{ item.inventory_number || "N/A" }}
+                                                <span v-if="item.category">| {{ item.category.name }}</span>
+                                            </span>
+                                            <span
+                                                :class="[
+                                                    'px-1.5 py-0.5 rounded text-[10px] font-bold',
+                                                    form.type === 'in'
+                                                        ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                                        : 'bg-indigo-50 text-[#312e81] border border-indigo-200/70',
+                                                ]"
                                             >
+                                                {{
+                                                    form.type === "in"
+                                                        ? `Dipinjam: ${item.borrowed_quantity} Unit`
+                                                        : `Tersedia: ${item.available_quantity} Unit`
+                                                }}
+                                            </span>
                                         </div>
                                     </div>
                                 </label>
                                 <div
-                                    v-if="filteredSpareParts.length === 0"
-                                    class="text-center text-xs text-gray-400 py-4"
+                                    v-if="stockItemsLoading || stockItemsError || stockItems.length === 0"
+                                    class="text-center text-xs text-gray-400 py-5 px-3"
                                 >
-                                    Barang tidak ditemukan.
+                                    <template v-if="stockItemsLoading">Memuat barang...</template>
+                                    <button v-else-if="stockItemsError" type="button" class="text-indigo-700 underline" @click="loadStockItems()">Gagal memuat barang. Coba lagi.</button>
+                                    <template v-else-if="searchItem || searchCategory">
+                                        Barang tidak ditemukan untuk pencarian saat ini.
+                                    </template>
+                                    <template v-else-if="form.type === 'in'">
+                                        Tidak ada barang yang sedang dipinjam. Stock In hanya dapat dilakukan untuk mengembalikan barang yang sudah di-Stock Out.
+                                    </template>
+                                    <template v-else>
+                                        Tidak ada barang dengan stok tersedia untuk dipinjam. Tambahkan stok barang terlebih dahulu di menu Inventaris.
+                                    </template>
                                 </div>
+                            </div>
+                            <div v-if="previousStockCursor || nextStockCursor" class="flex justify-end gap-3 mt-2 text-xs">
+                                <button type="button" :disabled="!previousStockCursor || stockItemsLoading" class="font-semibold text-indigo-700 disabled:text-gray-400" @click="loadStockItems(previousStockCursor)">Sebelumnya</button>
+                                <button type="button" :disabled="!nextStockCursor || stockItemsLoading" class="font-semibold text-indigo-700 disabled:text-gray-400" @click="loadStockItems(nextStockCursor)">Berikutnya</button>
                             </div>
                             <div
                                 v-if="form.errors.spare_part_ids"
                                 class="text-red-500 text-xs mt-1"
                             >
-                                Harap pilih minimal 1 barang.
+                                {{ form.errors.spare_part_ids }}
                             </div>
                         </div>
 
@@ -874,7 +1041,8 @@
                             type="submit"
                             :disabled="
                                 form.processing ||
-                                form.spare_part_ids.length === 0
+                                form.spare_part_ids.length === 0 ||
+                                quantityExceedsLimit
                             "
                             class="px-5 py-2.5 text-sm font-semibold text-white bg-[#1e1b4b] hover:bg-[#312e81] disabled:opacity-50 rounded-lg transition-colors flex items-center justify-center min-w-[120px]"
                         >
@@ -889,228 +1057,299 @@
             </div>
         </div>
 
-        <!-- MODAL VIEW DETAILS -->
+        <!-- MODAL VIEW DETAILS (MODERN) -->
         <div
             v-if="isDetailsModalOpen"
-            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto"
+            @click.self="isDetailsModalOpen = false"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto"
         >
             <div
-                class="bg-white rounded-2xl w-full max-w-3xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200 my-8"
+                class="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden border border-gray-100 my-8 flex flex-col max-h-[90vh] animate-in fade-in zoom-in duration-200"
             >
+                <!-- Modal Header -->
                 <div
-                    class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50"
+                    class="px-6 py-5 bg-[#1e1b4b] text-white flex justify-between items-center gap-4 flex-shrink-0"
                 >
-                    <div>
-                        <h3 class="font-bold text-lg text-gray-900">
-                            Detail Transaksi
-                        </h3>
-                        <p class="text-xs text-gray-500">
-                            {{ currentTransactionId }}
-                        </p>
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div
+                            :class="[
+                                'p-2.5 rounded-xl flex-shrink-0',
+                                txSummary?.type === 'out'
+                                    ? 'bg-amber-500/20 text-amber-300'
+                                    : 'bg-emerald-500/20 text-emerald-300',
+                            ]"
+                        >
+                            <ArrowUpRight
+                                v-if="txSummary?.type === 'out'"
+                                class="w-6 h-6"
+                            />
+                            <ArrowDownLeft v-else class="w-6 h-6" />
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2.5 flex-wrap">
+                                <h3 class="font-bold text-lg text-white leading-tight">
+                                    Detail Transaksi Stok
+                                </h3>
+                                <span
+                                    v-if="txSummary"
+                                    :class="[
+                                        'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase',
+                                        txSummary.type === 'in'
+                                            ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/30'
+                                            : 'bg-amber-400/20 text-amber-200 border border-amber-400/30',
+                                    ]"
+                                >
+                                    {{ txSummary.type === 'in' ? 'Stock In (Masuk)' : 'Stock Out (Keluar)' }}
+                                </span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-indigo-200">
+                                <span>ID Transaksi</span>
+                                <span class="font-mono break-all">
+                                    {{ currentTransactionId }}
+                                </span>
+                                <button
+                                    type="button"
+                                    @click="copyTransactionId"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[11px] font-medium text-indigo-100 transition-colors"
+                                    title="Salin ID Transaksi"
+                                >
+                                    <Copy class="w-3 h-3" />
+                                    Salin
+                                </button>
+                            </div>
+                        </div>
                     </div>
                     <button
+                        type="button"
                         @click="isDetailsModalOpen = false"
-                        class="text-gray-400 hover:text-red-500 transition-colors"
+                        class="p-1.5 rounded-lg text-indigo-200 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
                     >
-                        <svg
-                            class="w-6 h-6"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12"
-                            ></path>
-                        </svg>
+                        <X class="w-6 h-6" />
                     </button>
                 </div>
 
-                <div class="p-6">
-                    <div v-if="loadingDetails" class="flex justify-center py-8">
+                <!-- Modal Body -->
+                <div class="p-6 overflow-y-auto flex-1 space-y-5 scrollbar-thin">
+                    <div
+                        v-if="loadingDetails"
+                        class="flex flex-col items-center justify-center py-12 gap-3"
+                    >
                         <span
-                            class="w-8 h-8 border-4 border-[#312e81]/20 border-t-[#312e81] rounded-full animate-spin"
+                            class="w-9 h-9 border-4 border-[#312e81]/20 border-t-[#312e81] rounded-full animate-spin"
                         ></span>
+                        <p class="text-xs font-medium text-gray-500">
+                            Memuat rincian transaksi...
+                        </p>
                     </div>
 
-                    <div v-else>
-                        <div
-                            class="bg-indigo-50/50 rounded-xl p-4 mb-6 flex gap-6 border border-indigo-100 flex-wrap"
-                        >
-                            <div>
-                                <div
-                                    class="text-xs font-semibold text-gray-500"
-                                >
-                                    TIPE
+                    <div
+                        v-else-if="!txSummary"
+                        class="py-10 text-center text-sm text-gray-400"
+                    >
+                        Data detail transaksi tidak ditemukan.
+                    </div>
+
+                    <template v-else>
+                        <!-- Metadata Cards Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div class="bg-gray-50/80 border border-gray-100 rounded-xl p-3.5">
+                                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">
+                                    <Calendar class="w-3.5 h-3.5 text-indigo-500" />
+                                    Tanggal & Waktu
                                 </div>
-                                <div class="text-sm font-bold capitalize">
-                                    {{
-                                        transactionDetails[0]?.type === "in"
-                                            ? "Stock In"
-                                            : "Stock Out"
-                                    }}
-                                </div>
-                            </div>
-                            <div>
-                                <div
-                                    class="text-xs font-semibold text-gray-500"
-                                >
-                                    PIC
-                                </div>
-                                <div class="text-sm font-bold">
-                                    {{ transactionDetails[0]?.pic_name }}
+                                <div class="text-sm font-bold text-gray-900">
+                                    {{ formatDate(txSummary.date) }}
                                 </div>
                             </div>
-                            <div>
-                                <div
-                                    class="text-xs font-semibold text-gray-500"
-                                >
-                                    KONDISI
+
+                            <div class="bg-gray-50/80 border border-gray-100 rounded-xl p-3.5">
+                                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">
+                                    <User class="w-3.5 h-3.5 text-indigo-500" />
+                                    PIC Penanggung Jawab
                                 </div>
-                                <div class="text-sm font-bold">
-                                    {{
-                                        transactionDetails[0]?.condition || "-"
-                                    }}
+                                <div class="text-sm font-bold text-gray-900 truncate" :title="txSummary.pic_name">
+                                    {{ txSummary.pic_name || "-" }}
                                 </div>
                             </div>
-                            <div>
-                                <div
-                                    class="text-xs font-semibold text-gray-500"
-                                >
-                                    TANGGAL
+
+                            <div class="bg-gray-50/80 border border-gray-100 rounded-xl p-3.5">
+                                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">
+                                    <FileText class="w-3.5 h-3.5 text-indigo-500" />
+                                    Nomor Kontrak
                                 </div>
-                                <div class="text-sm font-bold">
+                                <div class="text-sm font-bold font-mono text-gray-800 truncate">
                                     {{
-                                        formatDate(transactionDetails[0]?.date)
-                                    }}
-                                </div>
-                            </div>
-                            <div>
-                                <div
-                                    class="text-xs font-semibold text-gray-500"
-                                >
-                                    NOMOR KONTRAK
-                                </div>
-                                <div
-                                    class="text-sm font-bold font-mono text-gray-800"
-                                >
-                                    {{
-                                        transactionDetails[0]
-                                            ?.contract_number ||
-                                        (transactionDetails[0]?.reference !==
-                                        "N/A"
-                                            ? transactionDetails[0]?.reference
-                                            : null) ||
+                                        txSummary.contract_number ||
+                                        (txSummary.reference !== "N/A" ? txSummary.reference : null) ||
                                         "-"
                                     }}
                                 </div>
                             </div>
-                            <div>
-                                <div
-                                    class="text-xs font-semibold text-gray-500"
-                                >
-                                    JUMLAH (QTY)
+
+                            <template v-if="txSummary.type === 'in' || txSummary.location">
+                                <div class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3.5">
+                                    <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600/80 mb-1">
+                                        <MapPin class="w-3.5 h-3.5 text-indigo-600" />
+                                        {{ txSummary.type === 'in' ? 'Area Penempatan' : 'Area Pemindahan' }}
+                                    </div>
+                                    <div class="text-sm font-bold text-[#1e1b4b] truncate">
+                                        {{ txSummary.location?.placement || "Belum Ditempatkan" }}
+                                    </div>
                                 </div>
-                                <div class="text-sm font-bold text-indigo-700">
-                                    {{
-                                        transactionDetails[0]?.quantity || 1
-                                    }}
-                                    Unit
+
+                                <div class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3.5">
+                                    <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600/80 mb-1">
+                                        <Warehouse class="w-3.5 h-3.5 text-indigo-600" />
+                                        {{ txSummary.type === 'in' ? 'Gudang Penerimaan' : 'Gudang Pemindahan' }}
+                                    </div>
+                                    <div class="text-sm font-bold text-[#1e1b4b] truncate">
+                                        {{ txSummary.location?.name || "-" }}
+                                    </div>
+                                </div>
+                            </template>
+
+                            <div v-else class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3.5">
+                                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600/80 mb-1">
+                                    <MapPin class="w-3.5 h-3.5 text-indigo-600" />
+                                    Lokasi Tujuan
+                                </div>
+                                <div class="text-sm font-bold text-[#1e1b4b] truncate">
+                                    {{ txSummary.destination || "-" }}
                                 </div>
                             </div>
-                            <div
-                                class="w-full border-t border-indigo-100/50 pt-2 mt-1"
-                            >
-                                <div
-                                    class="text-xs font-semibold text-gray-500"
-                                >
-                                    {{
-                                        transactionDetails[0]?.type === "in"
-                                            ? "LOKASI PENERIMAAN"
-                                            : "LOKASI TUJUAN"
-                                    }}
+
+                            <div class="bg-gray-50/80 border border-gray-100 rounded-xl p-3.5">
+                                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">
+                                    <ShieldCheck class="w-3.5 h-3.5 text-indigo-500" />
+                                    Kondisi Barang
                                 </div>
-                                <div class="text-sm font-bold text-[#312e81]">
-                                    <template
-                                        v-if="
-                                            transactionDetails[0]?.type === 'in'
-                                        "
+                                <div class="mt-0.5">
+                                    <span
+                                        v-if="txSummary.condition"
+                                        :class="getConditionBadgeClass(txSummary.condition)"
                                     >
-                                        {{
-                                            transactionDetails[0]?.location
-                                                ?.name || "-"
-                                        }}
-                                    </template>
-                                    <template v-else>
-                                        {{
-                                            transactionDetails[0]
-                                                ?.destination || "-"
-                                        }}
-                                    </template>
+                                        {{ txSummary.condition }}
+                                    </span>
+                                    <span v-else class="text-sm font-bold text-gray-500">-</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3.5">
+                                <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600/80 mb-1">
+                                    <Package class="w-3.5 h-3.5 text-indigo-600" />
+                                    Ringkasan Jumlah
+                                </div>
+                                <div class="text-sm font-bold text-[#1e1b4b]">
+                                    {{ transactionDetails.length }} Jenis
+                                    <span class="text-indigo-400 mx-1">&bull;</span>
+                                    <span :class="txSummary.type === 'in' ? 'text-emerald-700' : 'text-amber-700'">
+                                        {{ txSummary.type === 'in' ? '+' : '-' }}{{ totalTransactionUnits }} Unit
+                                    </span>
                                 </div>
                             </div>
                         </div>
 
-                        <h4 class="font-bold text-sm text-gray-800 mb-3">
-                            Daftar Barang ({{ transactionDetails.length }} Item)
-                        </h4>
-                        <div
-                            class="border border-gray-200 rounded-lg overflow-hidden"
-                        >
-                            <table class="w-full text-left text-sm">
-                                <thead class="bg-gray-50 text-xs text-gray-500">
-                                    <tr>
-                                        <th class="px-4 py-3 border-b">
-                                            BRAND & TYPE
-                                        </th>
-                                        <th class="px-4 py-3 border-b">
-                                            SERIAL NUMBER
-                                        </th>
-                                        <th class="px-4 py-3 border-b">
-                                            INV NUMBER
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100">
-                                    <tr
-                                        v-for="det in transactionDetails"
-                                        :key="det.id"
-                                        class="hover:bg-gray-50"
-                                    >
-                                        <td
-                                            class="px-4 py-3 font-medium text-gray-800"
-                                        >
-                                            {{ det.spare_part?.brand }} -
-                                            {{ det.spare_part?.type }}
-                                        </td>
-                                        <td
-                                            class="px-4 py-3 text-gray-600 font-mono text-xs"
-                                        >
-                                            {{
-                                                det.spare_part?.serial_number ||
-                                                "-"
-                                            }}
-                                        </td>
-                                        <td
-                                            class="px-4 py-3 text-gray-600 font-mono text-xs"
-                                        >
-                                            {{
-                                                det.spare_part
-                                                    ?.inventory_number || "-"
-                                            }}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <!-- Notes Section -->
+                        <div class="bg-gray-50 border border-gray-200/70 rounded-xl p-4">
+                            <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                                <StickyNote class="w-3.5 h-3.5 text-indigo-500" />
+                                Catatan Transaksi
+                            </div>
+                            <p class="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
+                                {{ txSummary.notes || "Tidak ada catatan tambahan untuk transaksi ini." }}
+                            </p>
                         </div>
+
+                        <!-- Item List Table -->
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <h4 class="font-bold text-sm text-gray-900 flex items-center gap-2">
+                                    Daftar Barang Terkait
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#edeef9] text-[#312e81]">
+                                        {{ transactionDetails.length }} Item
+                                    </span>
+                                </h4>
+                            </div>
+                            <div class="border border-gray-200 rounded-xl overflow-hidden">
+                                <div class="overflow-x-auto max-h-64 overflow-y-auto scrollbar-thin">
+                                    <table class="w-full text-left text-sm min-w-[600px]">
+                                        <thead class="bg-[#edeef9] text-[#1e1b4b] text-[11px] font-bold uppercase tracking-wider sticky top-0 z-10">
+                                            <tr>
+                                                <th class="px-4 py-3 w-12 text-center border-b border-indigo-100">No</th>
+                                                <th class="px-4 py-3 border-b border-indigo-100">Barang (Merk & Tipe)</th>
+                                                <th class="px-4 py-3 border-b border-indigo-100">Kategori</th>
+                                                <th class="px-4 py-3 border-b border-indigo-100">SN / No. Inventaris</th>
+                                                <th class="px-4 py-3 border-b border-indigo-100 text-center">Kondisi</th>
+                                                <th class="px-4 py-3 border-b border-indigo-100 text-right">Qty</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-gray-100 bg-white">
+                                            <tr
+                                                v-for="(det, idx) in transactionDetails"
+                                                :key="det.id"
+                                                class="hover:bg-gray-50/80 transition-colors"
+                                            >
+                                                <td class="px-4 py-3 text-center text-xs font-medium text-gray-400">
+                                                    {{ idx + 1 }}
+                                                </td>
+                                                <td class="px-4 py-3 font-semibold text-gray-900">
+                                                    {{ det.spare_part?.brand || "-" }}
+                                                    <span v-if="det.spare_part?.type" class="font-normal text-gray-500">
+                                                        - {{ det.spare_part.type }}
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                                                        {{ det.spare_part?.category?.name || "-" }}
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-3 text-xs font-mono text-gray-600">
+                                                    <div>SN: {{ det.spare_part?.serial_number || "-" }}</div>
+                                                    <div class="text-gray-400">INV: {{ det.spare_part?.inventory_number || "-" }}</div>
+                                                </td>
+                                                <td class="px-4 py-3 text-center">
+                                                    <span
+                                                        v-if="det.condition || det.spare_part?.condition"
+                                                        :class="getConditionBadgeClass(det.condition || det.spare_part?.condition)"
+                                                    >
+                                                        {{ det.condition || det.spare_part?.condition }}
+                                                    </span>
+                                                    <span v-else class="text-xs text-gray-400">-</span>
+                                                </td>
+                                                <td class="px-4 py-3 text-right font-bold whitespace-nowrap">
+                                                    <span
+                                                        :class="[
+                                                            'inline-flex items-center px-2 py-0.5 rounded-md text-xs',
+                                                            det.type === 'in'
+                                                                ? 'bg-emerald-50 text-emerald-700'
+                                                                : 'bg-amber-50 text-amber-700',
+                                                        ]"
+                                                    >
+                                                        {{ det.type === 'in' ? '+' : '-' }}{{ det.quantity || 1 }} Unit
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Modal Footer -->
+                <div
+                    class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 flex-shrink-0"
+                >
+                    <div class="text-xs text-gray-500" v-if="txSummary">
+                        Total {{ transactionDetails.length }} item ({{ totalTransactionUnits }} unit) tercatat pada transaksi ini.
                     </div>
-
-                    <div class="mt-6 text-right">
+                    <div v-else></div>
+                    <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
                         <button
+                            type="button"
                             @click="isDetailsModalOpen = false"
-                            class="px-5 py-2.5 text-sm font-semibold text-white bg-[#1e1b4b] hover:bg-[#312e81] rounded-lg transition-colors"
+                            class="px-5 py-2 text-sm font-semibold text-white bg-[#1e1b4b] hover:bg-[#312e81] rounded-lg transition-colors"
                         >
                             Tutup
                         </button>
@@ -1126,11 +1365,25 @@ import { Head, useForm, router, Link } from "@inertiajs/vue3";
 import DashboardLayout from "@/Layouts/DashboardLayout.vue";
 import { ref, watch, computed, onMounted } from "vue";
 import Swal from "sweetalert2";
+import {
+    ArrowDownLeft,
+    ArrowUpRight,
+    Calendar,
+    Copy,
+    FileText,
+    MapPin,
+    Package,
+    ShieldCheck,
+    StickyNote,
+    User,
+    Warehouse,
+    X,
+} from "@lucide/vue";
 
 const props = defineProps({
     movements: Object,
     summary: Object,
-    spare_parts: Array,
+    categories: Array,
     locations: Array,
     filters: Object,
 });
@@ -1178,6 +1431,7 @@ watch(
             preserveState: true,
             replace: true,
             preserveScroll: true,
+            only: ["movements", "summary", "filters"],
         });
     }, 300),
     { deep: true },
@@ -1229,17 +1483,65 @@ const getPercentage = (count) => {
 const isAddModalOpen = ref(false);
 const searchItem = ref("");
 const searchCategory = ref("");
+const selectedPlacement = ref("");
+const stockItems = ref([]);
+const previousStockCursor = ref(null);
+const nextStockCursor = ref(null);
+const stockItemsLoading = ref(false);
+const stockItemsError = ref(false);
+const selectedItems = ref({});
+let stockItemsRequest;
 
-const availableCategories = computed(() => {
-    if (!props.spare_parts) return [];
-    const cats = props.spare_parts
-        .map((sp) => sp.category?.name)
-        .filter(Boolean);
-    return [...new Set(cats)].sort();
+const UNASSIGNED_PLACEMENT_LABEL = "Belum Ditempatkan";
+
+const getLocationPlacementLabel = (loc) => {
+    return loc?.placement && loc.placement.trim() !== ""
+        ? loc.placement.trim()
+        : UNASSIGNED_PLACEMENT_LABEL;
+};
+
+const availablePlacements = computed(() => {
+    if (!props.locations) return [];
+    return [...new Set(props.locations.map((loc) => getLocationPlacementLabel(loc)))];
 });
 
+const filteredLocationsByPlacement = computed(() => {
+    if (!selectedPlacement.value || !props.locations) return [];
+    return props.locations.filter(
+        (loc) => getLocationPlacementLabel(loc) === selectedPlacement.value,
+    );
+});
+
+const onPlacementChange = () => {
+    const stillValid = filteredLocationsByPlacement.value.some(
+        (loc) => String(loc.id) === String(form.location_id),
+    );
+    if (!stillValid) {
+        form.location_id = "";
+    }
+};
+
+const isDestinationFilled = computed(() => {
+    return form.type === "out" && form.destination.trim() !== "";
+});
+
+const isTransferLocationFilled = computed(() => {
+    return (
+        form.type === "out" &&
+        (selectedPlacement.value !== "" ||
+            (form.location_id !== "" && form.location_id !== null))
+    );
+});
+
+const clearTransferLocation = () => {
+    selectedPlacement.value = "";
+    form.location_id = "";
+};
+
+const availableCategories = computed(() => props.categories ?? []);
+
 const form = useForm({
-    type: "in",
+    type: "out",
     date: new Date().toISOString().slice(0, 16),
     pic_name: "",
     contract_number: "",
@@ -1254,26 +1556,88 @@ const form = useForm({
 watch(
     () => form.type,
     (newType) => {
+        selectedPlacement.value = "";
+        form.location_id = "";
+        form.destination = "";
+        form.spare_part_ids = [];
+        selectedItems.value = {};
+        form.clearErrors();
         if (newType === "out") {
             form.condition = "";
         }
     },
 );
 
-const filteredSpareParts = computed(() => {
-    if (!props.spare_parts) return [];
-    const query = searchItem.value.toLowerCase();
-    const catQuery = searchCategory.value;
+const maxAllowedQuantity = computed(() => {
+    const selected = form.spare_part_ids.map((id) => selectedItems.value[id]).filter(Boolean);
+    if (!selected.length) return null;
+    const limits = selected.map((sp) =>
+        form.type === "in"
+            ? Number(sp.borrowed_quantity || 0)
+            : Number(sp.available_quantity || 0),
+    );
+    return Math.min(...limits);
+});
 
-    return props.spare_parts.filter((sp) => {
-        const catName = sp.category ? sp.category.name : "";
-        const text =
-            `${sp.brand} ${sp.type} ${sp.serial_number} ${sp.inventory_number} ${catName}`.toLowerCase();
+const quantityExceedsLimit = computed(() => {
+    return (
+        maxAllowedQuantity.value !== null &&
+        Number(form.quantity || 0) > maxAllowedQuantity.value
+    );
+});
 
-        const matchSearch = text.includes(query);
-        const matchCategory = catQuery === "" || catName === catQuery;
+const rememberSelection = (item, checked) => {
+    if (checked) {
+        selectedItems.value[item.id] = item;
+    } else {
+        delete selectedItems.value[item.id];
+    }
+};
 
-        return matchSearch && matchCategory;
+const loadStockItems = async (cursor = null) => {
+    stockItemsRequest?.abort();
+    const request = new AbortController();
+    stockItemsRequest = request;
+    const query = new URLSearchParams({ type: form.type });
+    if (searchItem.value.trim()) query.set("search", searchItem.value.trim());
+    if (searchCategory.value) query.set("category_id", searchCategory.value);
+    if (cursor) query.set("cursor", cursor);
+
+    stockItemsLoading.value = true;
+    stockItemsError.value = false;
+    stockItems.value = [];
+    previousStockCursor.value = null;
+    nextStockCursor.value = null;
+    try {
+        const response = await fetch(`/api/stock-items?${query}`, {
+            signal: request.signal,
+            headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("Gagal memuat barang");
+        const page = await response.json();
+        if (request.signal.aborted) return;
+        stockItems.value = page.data;
+        previousStockCursor.value = page.prev_cursor;
+        nextStockCursor.value = page.next_cursor;
+        for (const item of page.data) {
+            if (selectedItems.value[item.id]) selectedItems.value[item.id] = item;
+        }
+    } catch {
+        if (!request.signal.aborted) stockItemsError.value = true;
+    } finally {
+        if (!request.signal.aborted) stockItemsLoading.value = false;
+    }
+};
+
+watch([isAddModalOpen, searchItem, searchCategory, () => form.type], ([open], _, onCleanup) => {
+    stockItemsRequest?.abort();
+    if (!open) return;
+    stockItemsLoading.value = true;
+    stockItems.value = [];
+    const timer = setTimeout(() => loadStockItems(), 250);
+    onCleanup(() => {
+        clearTimeout(timer);
+        stockItemsRequest?.abort();
     });
 });
 
@@ -1282,8 +1646,10 @@ const openAddModal = () => {
     form.date = new Date().toISOString().slice(0, 16);
     form.contract_number = "";
     form.quantity = 1;
+    selectedPlacement.value = "";
     searchItem.value = "";
     searchCategory.value = "";
+    selectedItems.value = {};
     isAddModalOpen.value = true;
 };
 
@@ -1309,6 +1675,41 @@ const isDetailsModalOpen = ref(false);
 const currentTransactionId = ref("");
 const transactionDetails = ref([]);
 const loadingDetails = ref(false);
+
+const txSummary = computed(() => transactionDetails.value[0] || null);
+
+const totalTransactionUnits = computed(() => {
+    return transactionDetails.value.reduce(
+        (sum, det) => sum + (Number(det.quantity) || 1),
+        0,
+    );
+});
+
+const getConditionBadgeClass = (condition) => {
+    if (condition === "Normal") {
+        return "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100";
+    }
+    if (condition === "Perbaikan") {
+        return "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-yellow-50 text-yellow-700 border border-yellow-100";
+    }
+    return "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-100";
+};
+
+const copyTransactionId = async () => {
+    if (!currentTransactionId.value) return;
+    try {
+        await navigator.clipboard.writeText(currentTransactionId.value);
+        Toast.fire({
+            icon: "success",
+            title: "ID Transaksi disalin",
+        });
+    } catch {
+        Toast.fire({
+            icon: "info",
+            title: currentTransactionId.value,
+        });
+    }
+};
 
 const viewDetails = async (transaction_id) => {
     currentTransactionId.value = transaction_id;

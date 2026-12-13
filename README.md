@@ -23,6 +23,10 @@ Pastikan komputer / server Anda telah terinstal perangkat lunak berikut:
 
 ## Langkah-Langkah Setup (Instalasi)
 
+Di server produksi, jalankan `php artisan migrate --force` saat deploy dan jadwalkan `php artisan schedule:run` setiap menit. Scheduler memeriksa stok setiap lima menit dan membuat notifikasi stok. Untuk pengembangan lokal, `composer dev` menjalankan scheduler bersama aplikasi. Jika menjalankan aplikasi dengan `php artisan serve` saja, jalankan `php artisan schedule:work` di terminal terpisah.
+
+Gunakan HTTPS di produksi dan atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` ke URL HTTPS aplikasi, serta `SESSION_SECURE_COOKIE=true`.
+
 ### 1. Kloning / Ekstrak Proyek
 Buka terminal (CMD / Git Bash) di folder tempat Anda ingin menyimpan proyek, lalu jalankan:
 ```bash

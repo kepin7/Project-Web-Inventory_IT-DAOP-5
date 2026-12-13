@@ -28,21 +28,19 @@
                     </Link>
 
                     <Link href="/stock-movement" :class="['flex items-center gap-3 px-4 py-3 rounded-xl font-semibold transition-colors', $page.url.startsWith('/stock-movement') ? 'bg-[#312e81] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900']">
-                        <svg :class="['w-5 h-5', $page.url.startsWith('/stock-movement') ? 'opacity-90' : 'opacity-70']" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        <ArrowLeftRight :class="['w-5 h-5', $page.url.startsWith('/stock-movement') ? 'opacity-90' : 'opacity-70']" aria-hidden="true" />
                         Pergerakan Stok
                     </Link>
                 </template>
 
                 <div v-if="$page.props.auth?.user?.role === 'super_admin'">
-                    <button @click="isManagementOpen = !isManagementOpen" :class="['w-full flex items-center justify-between px-4 py-3 rounded-xl font-semibold transition-colors group', $page.url.startsWith('/management') ? 'bg-[#312e81] text-white shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900']">
+                    <div id="management-heading" :class="['px-4 py-3 rounded-xl font-semibold', $page.url.startsWith('/management') ? 'bg-[#312e81] text-white shadow-sm' : 'text-gray-500']">
                         <div class="flex items-center gap-3">
-                            <svg :class="['w-5 h-5', $page.url.startsWith('/management') ? 'opacity-90' : 'opacity-70 group-hover:opacity-100']" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002 2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                            <Settings2 :class="['w-5 h-5', $page.url.startsWith('/management') ? 'opacity-90' : 'opacity-70']" aria-hidden="true" />
                             Manajemen
                         </div>
-                        <svg :class="['w-4 h-4 transition-transform opacity-70', isManagementOpen ? 'rotate-180' : '']" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                    </button>
-                    <!-- Manajemen submenu -->
-                    <div v-show="isManagementOpen" class="mt-2 space-y-1">
+                    </div>
+                    <div role="group" aria-labelledby="management-heading" class="mt-2 space-y-1">
                         <Link href="/management/category" :class="['block pl-12 pr-4 py-2.5 rounded-xl text-sm font-semibold transition-colors', $page.url.startsWith('/management/category') ? 'bg-[#eceef9] text-[#312e81]' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900']">
                             Kategori
                         </Link>
@@ -330,9 +328,10 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
+import { ArrowLeftRight, Settings2 } from '@lucide/vue';
+import { csrfHeaders } from '@/csrf';
 
 const page = usePage();
-const isManagementOpen = ref(page.url.startsWith('/management'));
 const isMobileMenuOpen = ref(false);
 const isDesktopSidebarOpen = ref(true);
 const isProfileMenuOpen = ref(false);
@@ -380,12 +379,6 @@ const handleGlobalSearch = () => {
         router.visit(`/inventory?search=${encodeURIComponent(query)}`);
     }
 };
-
-watch(() => page.url, (newUrl) => {
-    if (newUrl.startsWith('/management')) {
-        isManagementOpen.value = true;
-    }
-});
 
 const currentTime = ref('');
 const currentDate = ref('');
@@ -441,7 +434,8 @@ const toggleNotification = () => {
 
 const fetchNotifications = async () => {
     try {
-        const res = await fetch('/api/notifications');
+        const res = await fetch('/api/notifications', { headers: { Accept: 'application/json' } });
+        if (!res.ok) return;
         const data = await res.json();
         notificationList.value = data.notifications || [];
         unreadCount.value = data.unread_count || 0;
@@ -452,7 +446,8 @@ const fetchNotifications = async () => {
 
 const markAllRead = async () => {
     try {
-        await fetch('/api/notifications/read-all', { method: 'PUT' });
+        const response = await fetch('/api/notifications/read-all', { method: 'PUT', headers: { Accept: 'application/json', ...csrfHeaders() } });
+        if (!response.ok) return;
         notificationList.value = notificationList.value.map(n => ({ ...n, is_read: true }));
         unreadCount.value = 0;
     } catch (e) {
@@ -462,7 +457,8 @@ const markAllRead = async () => {
 
 const markAsRead = async (id) => {
     try {
-        await fetch(`/api/notifications/${id}/read`, { method: 'PUT' });
+        const response = await fetch(`/api/notifications/${id}/read`, { method: 'PUT', headers: { Accept: 'application/json', ...csrfHeaders() } });
+        if (!response.ok) return;
         const idx = notificationList.value.findIndex(n => n.id === id);
         if (idx !== -1) {
             notificationList.value[idx].is_read = true;

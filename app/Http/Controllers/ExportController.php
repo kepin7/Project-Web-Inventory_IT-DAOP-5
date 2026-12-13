@@ -34,7 +34,7 @@ class ExportController extends Controller
 
         if ($format === 'pdf') {
             $view = View::make('exports.laporan_gabungan_pdf', [
-                'inventaris' => SparePart::with(['category', 'location'])->get(),
+                'inventaris' => SparePart::with(['category', 'location'])->withGroupedStockQuantity()->get(),
                 'pergerakanStok' => StockMovement::with('sparePart')->latest('date')->get(),
                 'kategori' => Category::withCount('spareParts')->get(),
                 'title' => 'Laporan Gabungan Inventory Spare Part',
@@ -51,6 +51,23 @@ class ExportController extends Controller
             return Excel::download(new LaporanGabunganExport(), $fileName . '.xlsx');
         }
 
-        return Excel::download(new InventarisExport(), $fileName . '.csv', \Maatwebsite\Excel\Excel::CSV);
+        $export = new InventarisExport();
+
+        return response()->streamDownload(function () use ($export) {
+            $stream = fopen('php://output', 'wb');
+            fputcsv($stream, $export->headings(), escape: '');
+
+            foreach ($export->query()->lazyById(500, 'spare_parts.id', 'id') as $item) {
+                $row = array_map(
+                    fn ($value) => is_string($value) && preg_match('/^(?:[\s\x{FEFF}]*[=+\-@]|[\t\r\n])/u', $value)
+                        ? "'".$value
+                        : $value,
+                    $export->map($item)
+                );
+                fputcsv($stream, $row, escape: '');
+            }
+
+            fclose($stream);
+        }, $fileName . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

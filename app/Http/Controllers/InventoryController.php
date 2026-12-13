@@ -7,15 +7,24 @@ use App\Models\Category;
 use App\Models\Location;
 use App\Models\Notification;
 use App\Models\SparePart;
+use App\Services\InventoryExcelService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class InventoryController extends Controller
 {
     public function index(Request $request)
     {
         $query = SparePart::with(['category', 'location']);
+        $request->validate([
+            'search' => 'nullable|string|max:255',
+            'date_start' => 'nullable|date_format:Y-m-d',
+            'date_end' => 'nullable|date_format:Y-m-d',
+            'sort_dir' => 'nullable|in:asc,desc',
+        ]);
 
         // Filter by Search
         if ($request->has('search') && $request->search != '') {
@@ -51,12 +60,32 @@ class InventoryController extends Controller
 
         // Filter by Date Start
         if ($request->has('date_start') && $request->date_start != '') {
-            $query->whereDate('spare_parts.created_at', '>=', $request->date_start);
+            $query->where('spare_parts.created_at', '>=', $request->date_start);
         }
 
         // Filter by Date End
         if ($request->has('date_end') && $request->date_end != '') {
-            $query->whereDate('spare_parts.created_at', '<=', $request->date_end);
+            $query->where('spare_parts.created_at', '<', Carbon::parse($request->date_end)->addDay()->toDateString());
+        }
+
+        $status = $request->query('status');
+        if ($status === 'habis') {
+            $query->where(function ($query) {
+                $query->where('spare_parts.is_available', false)
+                    ->orWhere('spare_parts.quantity', '<=', 0);
+            });
+        } elseif (in_array($status, ['aman', 'menipis'], true)) {
+            $operator = $status === 'menipis' ? '<=' : '>';
+            $threshold = Category::select('low_stock_threshold')
+                ->whereColumn('categories.id', 'spare_parts.category_id')
+                ->toSql();
+
+            $query->where('spare_parts.is_available', true)
+                ->whereRaw('COALESCE(spare_parts.quantity, 1) > 0')
+                ->whereRaw(
+                    "COALESCE(spare_parts.quantity, 1) {$operator} COALESCE(({$threshold}), ?)",
+                    [Category::DEFAULT_LOW_STOCK_THRESHOLD]
+                );
         }
 
         // Sorting
@@ -85,29 +114,16 @@ class InventoryController extends Controller
         }
 
         $spareParts = $query->paginate(15)->withQueryString();
-        $categories = Category::all();
-        $locations = Location::where('status', 'aktif')->get();
-
-        // Menghitung quantity berdasarkan brand dan type
-        // Kita hitung dari seluruh tabel tanpa filter agar quantity barang yang sama tetap konsisten (meskipun terpotong paginate)
-        $brandTypeCounts = SparePart::select('brand', 'type', \DB::raw('count(*) as count'))
-            ->groupBy('brand', 'type')
-            ->get()
-            ->keyBy(function ($item) {
-                return $item->brand.'|'.$item->type;
-            });
-
-        $spareParts->getCollection()->transform(function ($item) use ($brandTypeCounts) {
-            $key = $item->brand.'|'.$item->type;
-            if (empty($item->quantity)) {
-                $item->quantity = $brandTypeCounts->has($key) ? $brandTypeCounts[$key]->count : 1;
-            }
-
-            return $item;
-        });
+        $categories = Category::orderBy('name')->get();
+        $locations = Location::where('status', 'aktif')
+            ->orderBy('placement')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
 
         return Inertia::render('Inventory/Index', [
             'spareParts' => $spareParts,
+            'defaultLowStockThreshold' => Category::DEFAULT_LOW_STOCK_THRESHOLD,
             'categories' => $categories,
             'locations' => $locations,
             'filters' => $request->only(['search', 'category', 'location', 'condition', 'date_start', 'date_end', 'sort_by', 'sort_dir', 'status']),
@@ -243,5 +259,37 @@ class InventoryController extends Controller
         ]);
 
         return redirect()->back()->with('success', 'Barang berhasil dihapus.');
+    }
+
+    public function downloadTemplate(InventoryExcelService $excelService)
+    {
+        if (Category::count() === 0 || Location::where('status', 'aktif')->count() === 0) {
+            return redirect()->back()->with('error', 'Harap buat Kategori dan minimal 1 Area Penempatan beserta Gudang aktif terlebih dahulu sebelum mengunduh template Excel.');
+        }
+
+        $spreadsheet = $excelService->buildTemplateSpreadsheet();
+        $fileName = 'Template_Import_Inventaris_DAOP5.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function import(Request $request, InventoryExcelService $excelService)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls|max:5120',
+        ], [
+            'file.required' => 'Silakan pilih file Excel yang akan diimport.',
+            'file.mimes' => 'Format file tidak didukung. Hanya file Excel (.xlsx atau .xls) yang diperbolehkan.',
+            'file.max' => 'Ukuran file maksimal 5MB.',
+        ]);
+
+        $importedCount = $excelService->importUploadedFile($request->file('file'));
+
+        return redirect()->back()->with('success', "Berhasil mengimport {$importedCount} barang dari Excel.");
     }
 }

@@ -17,7 +17,8 @@ class CategoryController extends Controller
     {
         $categories = Category::withCount('spareParts')->get();
         return Inertia::render('Management/Category/Index', [
-            'categories' => $categories
+            'categories' => $categories,
+            'defaultLowStockThreshold' => Category::DEFAULT_LOW_STOCK_THRESHOLD,
         ]);
     }
 
@@ -38,6 +39,7 @@ class CategoryController extends Controller
             'name' => 'required|string|max:255|unique:categories,name',
             'description' => 'nullable|string',
             'icon' => 'nullable|string|max:50',
+            'low_stock_threshold' => 'sometimes|required|integer|min:1|max:2147483647',
         ]);
 
         Category::create($validated);
@@ -84,6 +86,7 @@ class CategoryController extends Controller
             'name' => 'required|string|max:255|unique:categories,name,' . $category->id,
             'description' => 'nullable|string',
             'icon' => 'nullable|string|max:50',
+            'low_stock_threshold' => 'sometimes|required|integer|min:1|max:2147483647',
         ]);
 
         $category->update($validated);

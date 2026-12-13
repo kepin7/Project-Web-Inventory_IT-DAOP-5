@@ -29,8 +29,11 @@
                     </div>
                     
                     <h3 class="text-lg font-bold text-gray-900 mb-2">{{ cat.name }}</h3>
-                    <p class="text-xs text-gray-400 mb-6 line-clamp-2 min-h-[32px]">
+                    <p class="text-xs text-gray-400 mb-3 line-clamp-2 min-h-[32px]">
                         {{ cat.description || 'Tidak ada deskripsi' }}
+                    </p>
+                    <p class="inline-flex px-3 py-1 rounded-md text-[11px] font-semibold bg-[#fef08a] text-[#854d0e] mb-4">
+                        Ambang stok menipis: {{ cat.low_stock_threshold }} unit
                     </p>
                 </div>
                 
@@ -71,6 +74,13 @@
                             <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Kategori <span class="text-red-500">*</span></label>
                             <input v-model="form.name" type="text" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]" placeholder="Misal: Elektronik" required>
                             <div v-if="form.errors.name" class="text-red-500 text-xs mt-1">{{ form.errors.name }}</div>
+                        </div>
+
+                        <div>
+                            <label for="low-stock-threshold" class="block text-xs font-semibold text-gray-700 mb-1">Ambang Stok Menipis <span class="text-red-500">*</span></label>
+                            <input id="low-stock-threshold" v-model.number="form.low_stock_threshold" type="number" min="1" max="2147483647" step="1" required aria-describedby="low-stock-threshold-help" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]">
+                            <p id="low-stock-threshold-help" class="text-xs text-gray-500 mt-1">Stok berstatus Menipis jika tersisa 1 unit hingga ambang ini.</p>
+                            <div v-if="form.errors.low_stock_threshold" class="text-red-500 text-xs mt-1">{{ form.errors.low_stock_threshold }}</div>
                         </div>
 
                         <div>
@@ -119,7 +129,8 @@ import {
 } from '@lucide/vue';
 
 const props = defineProps({
-    categories: Array
+    categories: Array,
+    defaultLowStockThreshold: Number,
 });
 
 const availableIcons = [
@@ -165,7 +176,8 @@ const editId = ref(null);
 const form = useForm({
     name: '',
     description: '',
-    icon: 'Cpu'
+    icon: 'Cpu',
+    low_stock_threshold: props.defaultLowStockThreshold,
 });
 
 const openAddModal = () => {
@@ -180,6 +192,7 @@ const openEditModal = (cat) => {
     isEditing.value = true;
     editId.value = cat.id;
     form.name = cat.name;
+    form.low_stock_threshold = cat.low_stock_threshold;
     form.description = cat.description || '';
     form.icon = cat.icon || 'Cpu';
     form.clearErrors();

@@ -2,8 +2,6 @@
 
 use Illuminate\Support\Facades\Route;
 
-use Inertia\Inertia;
-
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\CategoryController;
@@ -29,13 +27,22 @@ Route::post('/logout', function () {
     request()->session()->invalidate();
     request()->session()->regenerateToken();
     return redirect('/');
-})->name('logout');
-
-Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+})->middleware('auth')->name('logout');
 
 // Auth only: Inventory & Stock Movement (Super Admin + Admin)
 Route::middleware(['auth', 'role:super_admin,admin'])->group(function () {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/export/{format}', [ExportController::class, 'export'])->middleware('throttle:6,1,exports')->name('export');
+    Route::get('/api/stock-items', [StockMovementController::class, 'items']);
+    Route::get('/api/stock-movement/{transaction_id}', [StockMovementController::class, 'show']);
+    Route::post('/api/ai/extract-item', [AiExtractController::class, 'extract'])->middleware('throttle:10,1,ai')->name('ai.extract');
+    Route::get('/api/notifications', [NotificationController::class, 'index']);
+    Route::put('/api/notifications/{notification}/read', [NotificationController::class, 'markAsRead']);
+    Route::put('/api/notifications/read-all', [NotificationController::class, 'markAllRead']);
+
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory');
+    Route::get('/inventory/import/template', [InventoryController::class, 'downloadTemplate'])->name('inventory.import.template');
+    Route::post('/inventory/import', [InventoryController::class, 'import'])->name('inventory.import');
     Route::post('/inventory', [InventoryController::class, 'store'])->name('inventory.store');
     Route::put('/inventory/{sparePart}', [InventoryController::class, 'update'])->name('inventory.update');
     Route::delete('/inventory/{sparePart}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
@@ -60,28 +67,7 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
 
     Route::get('/management/locations', [LocationController::class, 'index'])->name('locations');
     Route::post('/management/locations', [LocationController::class, 'store'])->name('locations.store');
+    Route::patch('/management/locations/reorder', [LocationController::class, 'reorder'])->name('locations.reorder');
     Route::put('/management/locations/{location}', [LocationController::class, 'update'])->name('locations.update');
     Route::delete('/management/locations/{location}', [LocationController::class, 'destroy'])->name('locations.destroy');
-});
-
-// Export Routes
-Route::get('/export/{format}', [ExportController::class, 'export'])->name('export');
-
-// API Routes
-Route::get('/api/stock-movement/{transaction_id}', [StockMovementController::class, 'show']);
-Route::post('/api/ai/extract-item', [AiExtractController::class, 'extract']);
-Route::get('/api/notifications', [NotificationController::class, 'index']);
-Route::put('/api/notifications/{notification}/read', [NotificationController::class, 'markAsRead']);
-Route::put('/api/notifications/read-all', [NotificationController::class, 'markAllRead']);
-
-// SECRET BYPASS ROUTE FOR PRESENTATION (Bisa untuk Super Admin & Admin)
-Route::get('/rahasia-masuk/{email}', function ($email) {
-    $user = \App\Models\User::where('email', $email)->first();
-    
-    if ($user) {
-        auth()->login($user);
-        return redirect('/')->with('success', "Bypass login berhasil! Anda masuk sebagai: " . strtoupper($user->role));
-    }
-    
-    return 'Error: Akun dengan email ' . $email . ' tidak ditemukan di database.';
 });

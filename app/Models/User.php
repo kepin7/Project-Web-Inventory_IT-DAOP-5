@@ -20,6 +20,8 @@ class User extends Authenticatable
         'login_token_expires_at',
     ];
 
+    protected $hidden = ['login_token', 'login_token_expires_at', 'remember_token'];
+
     protected function casts(): array
     {
         return [

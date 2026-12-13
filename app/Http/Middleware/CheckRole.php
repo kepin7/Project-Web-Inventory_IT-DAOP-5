@@ -14,14 +14,19 @@ class CheckRole
             return redirect('/');
         }
 
-        if (! in_array($request->user()->role, $roles)) {
-            return redirect('/')->with('error', 'Anda tidak memiliki akses ke halaman tersebut.');
-        }
-
         if (! $request->user()->is_active) {
             auth()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            abort_if($request->is('api/*'), 403);
 
-            return redirect('/')->with('error', 'Akun Anda telah dinonaktifkan.');
+            return redirect('/login')->with('error', 'Akun Anda telah dinonaktifkan.');
+        }
+
+        if (! in_array($request->user()->role, $roles, true)) {
+            abort_if($request->is('api/*') || $request->routeIs('dashboard'), 403);
+
+            return redirect('/')->with('error', 'Anda tidak memiliki akses ke halaman tersebut.');
         }
 
         return $next($request);

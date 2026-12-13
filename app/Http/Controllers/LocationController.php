@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\Location;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class LocationController extends Controller
@@ -15,9 +16,20 @@ class LocationController extends Controller
      */
     public function index()
     {
-        $locations = Location::withCount('spareParts')->get();
+        $locations = Location::withCount('spareParts')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $placements = Location::whereNotNull('placement')
+            ->where('placement', '!=', '')
+            ->distinct()
+            ->orderBy('placement')
+            ->pluck('placement');
+
         return Inertia::render('Management/Locations/Index', [
-            'locations' => $locations
+            'locations' => $locations,
+            'placements' => $placements,
         ]);
     }
 
@@ -36,17 +48,25 @@ class LocationController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:locations,name',
+            'placement' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'status' => 'required|in:aktif,non-aktif',
             'capacity' => 'nullable|integer|min:0',
         ]);
+
+        $validated['placement'] = isset($validated['placement']) && trim($validated['placement']) !== ''
+            ? trim($validated['placement'])
+            : null;
+
+        $maxOrder = Location::where('placement', $validated['placement'])->max('sort_order') ?? 0;
+        $validated['sort_order'] = $maxOrder + 1;
 
         Location::create($validated);
 
         Activity::create([
             'user_name' => auth()->user()->name ?? 'Sistem',
             'action' => 'created',
-            'description' => "Menambahkan lokasi {$validated['name']}",
+            'description' => "Menambahkan lokasi {$validated['name']}" . ($validated['placement'] ? " di {$validated['placement']}" : ''),
             'item_name' => $validated['name'],
         ]);
 
@@ -83,10 +103,15 @@ class LocationController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:locations,name,' . $location->id,
+            'placement' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'status' => 'required|in:aktif,non-aktif',
             'capacity' => 'nullable|integer|min:0',
         ]);
+
+        $validated['placement'] = isset($validated['placement']) && trim($validated['placement']) !== ''
+            ? trim($validated['placement'])
+            : null;
 
         $location->update($validated);
 
@@ -105,6 +130,60 @@ class LocationController extends Controller
         ]);
 
         return redirect()->back()->with('success', 'Lokasi berhasil diperbarui.');
+    }
+
+    /**
+     * Reorder locations and move between placement zones via drag-and-drop.
+     */
+    public function reorder(Request $request)
+    {
+        $validated = $request->validate([
+            'moved_id' => 'nullable|integer|exists:locations,id',
+            'groups' => 'required|array',
+            'groups.*.placement' => 'nullable|string|max:255',
+            'groups.*.location_ids' => 'present|array',
+            'groups.*.location_ids.*' => 'integer|exists:locations,id',
+        ]);
+
+        $movedLocation = null;
+        $oldPlacement = null;
+        $newPlacement = null;
+
+        if (!empty($validated['moved_id'])) {
+            $movedLocation = Location::find($validated['moved_id']);
+            $oldPlacement = $movedLocation?->placement;
+        }
+
+        DB::transaction(function () use ($validated, $movedLocation, &$newPlacement) {
+            foreach ($validated['groups'] as $group) {
+                $placement = isset($group['placement']) && trim((string) $group['placement']) !== ''
+                    ? trim((string) $group['placement'])
+                    : null;
+
+                foreach ($group['location_ids'] as $index => $locationId) {
+                    Location::where('id', $locationId)->update([
+                        'placement' => $placement,
+                        'sort_order' => $index + 1,
+                    ]);
+
+                    if ($movedLocation && (int) $locationId === (int) $movedLocation->id) {
+                        $newPlacement = $placement;
+                    }
+                }
+            }
+        });
+
+        if ($movedLocation && $oldPlacement !== $newPlacement) {
+            $targetLabel = $newPlacement ?: 'Belum Ditempatkan';
+            Activity::create([
+                'user_name' => auth()->user()->name ?? 'Sistem',
+                'action' => 'updated',
+                'description' => "Memindahkan lokasi {$movedLocation->name} ke penempatan {$targetLabel}",
+                'item_name' => $movedLocation->name,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Penempatan dan urutan lokasi berhasil diperbarui.');
     }
 
     /**

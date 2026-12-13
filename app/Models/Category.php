@@ -10,6 +10,8 @@ class Category extends Model
     /** @use HasFactory<\Database\Factories\CategoryFactory> */
     use HasFactory;
 
+    public const DEFAULT_LOW_STOCK_THRESHOLD = 3;
+
     protected $guarded = ['id'];
 
     public function spareParts()

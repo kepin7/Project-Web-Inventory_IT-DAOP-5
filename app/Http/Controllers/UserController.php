@@ -14,7 +14,7 @@ class UserController extends Controller
 {
     public function index()
     {
-        $users = User::orderBy('created_at', 'desc')->get();
+        $users = User::latest()->get(['id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'created_at']);
         $invitations = Invitation::with('invitedBy')
             ->whereNull('accepted_at')
             ->orderBy('created_at', 'desc')

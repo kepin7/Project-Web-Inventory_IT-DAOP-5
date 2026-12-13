@@ -4,12 +4,12 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Client\ConnectionException;
 
 class GeminiAiService
 {
     protected array $apiKeys;
-    protected string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
-
+    protected string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
     public function __construct()
     {
         $keysString = env('GEMINI_API_KEYS', '');
@@ -49,21 +49,26 @@ class GeminiAiService
                   '{"brand": "HP", "type": "PRO 3330", "serial_number": "SGH123", "inventory_number": "IT.001"} ' .
                   "Jangan tambahkan teks markdown seperti ```json atau penjelasan apapun, cukup JSON mentahnya saja.";
 
-        $response = Http::post($this->baseUrl . '?key=' . $apiKey, [
-            'contents' => [
-                [
-                    'parts' => [
-                        ['text' => $prompt],
-                        [
-                            'inlineData' => [
-                                'mimeType' => $mimeType,
-                                'data' => $base64Image
-                            ]
-                        ]
-                    ]
-                ]
-            ]
-        ]);
+        try {
+            $response = Http::connectTimeout(5)->timeout(20)->withHeaders(['x-goog-api-key' => $apiKey])
+                ->post($this->baseUrl, [
+                    'contents' => [[
+                        'parts' => [
+                            ['text' => $prompt],
+                            [
+                                'inlineData' => [
+                                    'mimeType' => $mimeType,
+                                    'data' => $base64Image,
+                                ],
+                            ],
+                        ],
+                    ]],
+                ]);
+        } catch (ConnectionException) {
+            Log::warning('Gemini API connection failed.');
+
+            return null;
+        }
 
         if ($response->successful()) {
             $data = $response->json();
@@ -77,7 +82,7 @@ class GeminiAiService
             return $result;
         }
 
-        Log::error('Gemini API Error: ' . $response->body());
+        Log::warning('Gemini API request failed.', ['status' => $response->status()]);
         return null;
     }
 }

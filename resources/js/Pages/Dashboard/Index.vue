@@ -20,8 +20,9 @@
                 </Link>
 
                 <button @click="toggleFocusMode" class="flex-shrink-0 px-5 py-2.5 bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 text-[#312e81] text-sm font-semibold rounded-xl shadow-sm transition-colors flex items-center gap-2 whitespace-nowrap hidden sm:flex">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l5-5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                    Fokus Mode
+                    <Shrink v-if="isFocusMode" class="w-4 h-4" />
+                    <Expand v-else class="w-4 h-4" />
+                    {{ isFocusMode ? 'Keluar Fokus' : 'Fokus Mode' }}
                 </button>
                 
                 <!-- Export Button Trigger -->
@@ -470,6 +471,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 import StockChart from '@/Components/StockChart.vue';
 import CategoryChart from '@/Components/CategoryChart.vue';
+import { Expand, Shrink } from '@lucide/vue';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 
 const props = defineProps({
@@ -598,6 +600,21 @@ const openExportModal = () => {
 const closeExportModal = () => {
     exportModalOpen.value = false;
 };
+
+const isFocusMode = ref(false);
+
+const handleFullscreenChange = () => {
+    isFocusMode.value = !!document.fullscreenElement;
+};
+
+onMounted(() => {
+    isFocusMode.value = !!document.fullscreenElement;
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+});
+
+onUnmounted(() => {
+    document.removeEventListener('fullscreenchange', handleFullscreenChange);
+});
 
 const toggleFocusMode = () => {
     window.dispatchEvent(new Event('close-sidebar'));

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Category;
-use App\Models\Notification;
 use App\Models\SparePart;
 use App\Models\StockMovement;
 use Carbon\Carbon;
@@ -16,75 +15,60 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $totalSpareParts = SparePart::count();
-        $normalCount = SparePart::where('condition', 'Normal')->where('is_available', true)->count();
-        $repairCount = SparePart::where('condition', 'Perbaikan')->where('is_available', true)->count();
-        $brokenCount = SparePart::where('condition', 'Rusak')->where('is_available', true)->count();
+        $stockCounts = SparePart::selectRaw('COUNT(*) AS total')
+            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Normal' THEN 1 END) AS normal")
+            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Perbaikan' THEN 1 END) AS repair")
+            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Rusak' THEN 1 END) AS broken")
+            ->selectRaw('COUNT(CASE WHEN is_available = 0 THEN 1 END) AS unavailable')
+            ->first();
+        $totalSpareParts = (int) $stockCounts->total;
 
         // Group parts to check availability and repair status
-        $groups = SparePart::select(
-            'brand', 
-            'type', 
-            'category_id',
-            \DB::raw("SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END) as available_count"),
-            \DB::raw("SUM(CASE WHEN `condition` = 'Perbaikan' THEN 1 ELSE 0 END) as repair_count")
-        )
-        ->groupBy('brand', 'type', 'category_id')
-        ->get();
+        $groups = DB::query()->fromSub(SparePart::stockGroups(), 'stock_groups')
+            ->leftJoin('categories', 'categories.id', '=', 'stock_groups.category_id')
+            ->where(function ($query) {
+                $query->whereRaw('stock_groups.available_count <= COALESCE(categories.low_stock_threshold, ?)', [Category::DEFAULT_LOW_STOCK_THRESHOLD])
+                    ->orWhere('stock_groups.repair_count', '>', 0);
+            })
+            ->select('stock_groups.*', 'categories.name as category_name', 'categories.low_stock_threshold')
+            ->cursor();
 
-        $menipisCount = $groups->where('available_count', '<=', 3)->where('available_count', '>', 0)->count();
-        $habisCount = SparePart::where('is_available', false)->count();
+        $menipisCount = 0;
 
         // Tindakan Diperlukan - items with low/zero stock or in repair
-        $actionRequiredItems = collect();
-        $notificationItems = collect();
+        $actionRequiredItems = ['Habis' => [], 'Menipis' => [], 'Perbaikan' => []];
 
         foreach ($groups as $group) {
             $status = null;
             if ($group->available_count == 0) {
                 $status = 'Habis';
-            } elseif ($group->available_count <= 3) {
+            } elseif ($group->available_count <= ($group->low_stock_threshold ?? Category::DEFAULT_LOW_STOCK_THRESHOLD)) {
                 $status = 'Menipis';
+                $menipisCount++;
             }
 
-            $firstPart = SparePart::where('brand', $group->brand)->where('type', $group->type)->first();
-            $itemName = trim(($group->brand ?? '') . ' ' . ($group->type ?? ''));
-            if (empty($itemName)) {
-                $itemName = $firstPart->inventory_number ?? 'Barang';
-            }
+            $itemName = trim($group->brand.' '.$group->type) ?: ($group->fallback_name ?? 'Barang');
 
-            if ($status) {
-                $notificationItems->push((object)[
-                    'name' => $itemName,
-                    'count' => (int) $group->available_count,
-                    'status' => $status
-                ]);
-
-                $actionRequiredItems->push([
+            if ($status && count($actionRequiredItems[$status]) < 100) {
+                $actionRequiredItems[$status][] = [
                     'name' => $itemName,
                     'qty' => (int) $group->available_count,
                     'status' => $status,
-                    'category' => $firstPart?->category?->name ?? '-',
-                ]);
+                    'category' => $group->category_name ?? '-',
+                ];
             }
 
-            if ($group->repair_count > 0) {
-                $actionRequiredItems->push([
+            if ($group->repair_count > 0 && count($actionRequiredItems['Perbaikan']) < 100) {
+                $actionRequiredItems['Perbaikan'][] = [
                     'name' => $itemName . ' (Perbaikan)',
                     'qty' => (int) $group->repair_count,
                     'status' => 'Perbaikan',
-                    'category' => $firstPart?->category?->name ?? '-',
-                ]);
+                    'category' => $group->category_name ?? '-',
+                ];
             }
         }
 
-        // Sort items so Habis is at the top, then Menipis, then Perbaikan
-        $actionRequiredItems = $actionRequiredItems->sortBy(function($item) {
-            if ($item['status'] === 'Habis') return 1;
-            if ($item['status'] === 'Menipis') return 2;
-            if ($item['status'] === 'Perbaikan') return 3;
-            return 4;
-        })->values();
+        $actionRequiredItems = array_slice(array_merge(...array_values($actionRequiredItems)), 0, 100);
 
         // Aktivitas Terkini - filter by period
         $activityPeriod = $request->query('activity_period');
@@ -201,19 +185,13 @@ class DashboardController extends Controller
             'max' => max(10, max($dataIn) + 10, max($dataOut) + 10), // dynamically set max y-axis
         ];
 
-        // Generate stock notifications if not exists in the last 24 hours
-        $this->generateStockNotifications($notificationItems);
-
-        // Count unread notifications
-        $unreadNotificationCount = Notification::unread()->count();
-
         return Inertia::render('Dashboard/Index', [
             'totalSpareParts' => $totalSpareParts,
-            'normalCount' => $normalCount,
-            'repairCount' => $repairCount,
-            'brokenCount' => $brokenCount,
+            'normalCount' => (int) $stockCounts->normal,
+            'repairCount' => (int) $stockCounts->repair,
+            'brokenCount' => (int) $stockCounts->broken,
             'menipisCount' => $menipisCount,
-            'habisCount' => $habisCount,
+            'habisCount' => (int) $stockCounts->unavailable,
             'categoriesData' => $categoriesData,
             'growthPercentage' => $growthPercentage,
             'chartData' => $chartData,
@@ -221,30 +199,6 @@ class DashboardController extends Controller
             'allCategories' => $allCategories,
             'selectedActivityPeriod' => $activityPeriod ?? '',
             'actionRequiredItems' => $actionRequiredItems,
-            'unreadNotificationCount' => $unreadNotificationCount,
         ]);
-    }
-
-    private function generateStockNotifications($notificationItems)
-    {
-        foreach ($notificationItems as $item) {
-            $itemName = $item->name;
-            $title = $item->status === 'Habis' ? 'Stok Habis' : 'Stok Menipis';
-
-            // Check if notification already exists in the last 24 hours
-            $exists = Notification::where('title', $title)
-                ->where('message', 'like', "%{$itemName}%")
-                ->where('created_at', '>=', now()->subDay())
-                ->exists();
-
-            if (!$exists) {
-                Notification::create([
-                    'title' => $title,
-                    'message' => "{$itemName} memiliki stok tersedia {$item->count} unit.",
-                    'type' => 'stock',
-                    'link' => '/inventory',
-                ]);
-            }
-        }
     }
 }

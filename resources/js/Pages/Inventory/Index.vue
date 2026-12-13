@@ -9,7 +9,12 @@
                 <p class="text-gray-400 text-sm mt-1">Kelola tingkat stok, lokasi, dan kondisi di seluruh gudang.</p>
             </div>
             
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Import Barang Trigger Modal -->
+                <button @click="openImportModal" class="px-4 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-[#1e1b4b] text-sm font-medium rounded-lg shadow-sm transition-colors flex items-center gap-2">
+                    <FileSpreadsheet class="w-4 h-4 text-emerald-600" />
+                    Import Barang
+                </button>
                 <!-- Tambah Barang Trigger Modal -->
                 <button @click="openAddModal" class="px-5 py-2.5 bg-[#1e1b4b] hover:bg-[#312e81] text-white text-sm font-medium rounded-lg shadow-sm transition-colors flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
@@ -38,9 +43,11 @@
                         <option value="">Semua Kategori</option>
                         <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                     </select>
-                    <select v-model="params.location" class="border border-gray-100 rounded-lg px-3 py-2 text-sm bg-gray-50/50 focus:ring-[#312e81] focus:border-[#312e81] text-gray-600 min-w-[120px]">
-                        <option value="">Semua Lokasi</option>
-                        <option v-for="loc in locations" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                    <select v-model="params.location" class="border border-gray-100 rounded-lg px-3 py-2 text-sm bg-gray-50/50 focus:ring-[#312e81] focus:border-[#312e81] text-gray-600 min-w-[140px]">
+                        <option value="">Semua Gudang</option>
+                        <option v-for="loc in locations" :key="loc.id" :value="loc.id">
+                            {{ loc.name }}{{ loc.placement ? ` (${loc.placement})` : '' }}
+                        </option>
                     </select>
                     <select v-model="params.status" class="border border-gray-100 rounded-lg px-3 py-2 text-sm bg-gray-50/50 focus:ring-[#312e81] focus:border-[#312e81] text-gray-600 min-w-[120px]">
                         <option value="">Semua Status</option>
@@ -129,7 +136,7 @@
                                 <div class="flex items-center gap-2">
                                     <span>{{ item.brand }} ({{ item.type }})</span>
                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-[#312e81] border border-indigo-100">
-                                        {{ item.quantity || 1 }} Unit
+                                        {{ item.quantity ?? 1 }} Unit
                                     </span>
                                 </div>
                             </td>
@@ -139,7 +146,13 @@
                                     {{ item.category ? item.category.name : '-' }}
                                 </span>
                             </td>
-                            <td class="px-3 py-3 sm:py-4 text-xs sm:text-[13px] whitespace-nowrap">{{ item.location ? item.location.name : '-' }}</td>
+                            <td class="px-3 py-3 sm:py-4 text-xs sm:text-[13px] whitespace-nowrap">
+                                <div v-if="item.location">
+                                    <span>{{ item.location.name }}</span>
+                                    <span v-if="item.location.placement" class="block text-[11px] text-gray-400">{{ item.location.placement }}</span>
+                                </div>
+                                <span v-else>-</span>
+                            </td>
                             <td class="px-3 py-3 sm:py-4 text-center whitespace-nowrap">
                                 <span :class="getStatusBadgeClass(item).class">{{ getStatusBadgeClass(item).text }}</span>
                             </td>
@@ -246,18 +259,25 @@
                             
                             <div>
                                 <span class="text-[11px] uppercase tracking-wider text-gray-500 font-semibold block mb-1">Quantity</span>
-                                <span class="text-sm font-bold text-gray-900">{{ selectedItem.quantity || 1 }} <span class="font-normal text-gray-500">Unit</span></span>
+                                <span class="text-sm font-bold text-gray-900">{{ selectedItem.quantity ?? 1 }} <span class="font-normal text-gray-500">Unit</span></span>
                             </div>
                             <div>
                                 <span class="text-[11px] uppercase tracking-wider text-gray-500 font-semibold block mb-1">Kondisi</span>
                                 <span :class="getConditionBadgeClass(selectedItem.condition)">{{ selectedItem.condition }}</span>
                             </div>
 
-                            <div class="col-span-1 sm:col-span-2">
-                                <span class="text-[11px] uppercase tracking-wider text-gray-500 font-semibold block mb-1">Lokasi</span>
-                                <div class="flex items-center gap-2 text-sm font-medium text-gray-800">
-                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                                    {{ selectedItem.location ? selectedItem.location.name : '-' }}
+                            <div>
+                                <span class="text-[11px] uppercase tracking-wider text-gray-500 font-semibold block mb-1">Area Penempatan</span>
+                                <div class="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                                    <MapPin class="w-4 h-4 text-indigo-500 flex-shrink-0" />
+                                    <span>{{ selectedItem.location?.placement || 'Belum Ditempatkan' }}</span>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-[11px] uppercase tracking-wider text-gray-500 font-semibold block mb-1">Gudang Penyimpanan</span>
+                                <div class="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                                    <Warehouse class="w-4 h-4 text-indigo-500 flex-shrink-0" />
+                                    <span>{{ selectedItem.location ? selectedItem.location.name : '-' }}</span>
                                 </div>
                             </div>
                             
@@ -316,7 +336,7 @@
                     <!-- Manual Form -->
                     <form @submit.prevent="submitForm">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                            <div>
+                            <div class="sm:col-span-2">
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Kategori Barang <span class="text-red-500">*</span></label>
                                 <select v-model="form.category_id" :class="{'border-red-300': form.errors.category_id}" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]" required>
                                     <option value="" disabled>Pilih Kategori</option>
@@ -325,10 +345,21 @@
                                 <div v-if="form.errors.category_id" class="text-red-500 text-xs mt-1">{{ form.errors.category_id }}</div>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-gray-700 mb-1">Lokasi Penyimpanan <span class="text-red-500">*</span></label>
-                                <select v-model="form.location_id" :class="{'border-red-300': form.errors.location_id}" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]" required>
-                                    <option value="" disabled>Pilih Lokasi</option>
-                                    <option v-for="loc in locations" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Area Penempatan <span class="text-red-500">*</span></label>
+                                <select v-model="selectedPlacement" @change="onPlacementChange" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81]" required>
+                                    <option value="" disabled>Pilih Area Penempatan</option>
+                                    <option v-for="area in availablePlacements" :key="area" :value="area">
+                                        {{ area }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Gudang Penyimpanan <span class="text-red-500">*</span></label>
+                                <select v-model="form.location_id" :disabled="!selectedPlacement" :class="{'border-red-300': form.errors.location_id}" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-[#312e81] focus:border-[#312e81] disabled:bg-gray-50 disabled:text-gray-400" required>
+                                    <option value="" disabled>{{ selectedPlacement ? 'Pilih Gudang' : 'Pilih Area Penempatan dulu' }}</option>
+                                    <option v-for="loc in filteredLocationsByPlacement" :key="loc.id" :value="loc.id">
+                                        {{ loc.name }}
+                                    </option>
                                 </select>
                                 <div v-if="form.errors.location_id" class="text-red-500 text-xs mt-1">{{ form.errors.location_id }}</div>
                             </div>
@@ -404,16 +435,195 @@
                 </div>
             </div>
         </div>
+
+        <!-- MODAL IMPORT BARANG (EXCEL ONLY) -->
+        <div v-if="isImportModalOpen" @click.self="closeImportModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+            <div class="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden border border-gray-100 my-8 flex flex-col max-h-[90vh] animate-in fade-in zoom-in duration-200">
+                <!-- Header -->
+                <div class="px-6 py-5 bg-[#1e1b4b] text-white flex justify-between items-center flex-shrink-0">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2.5 bg-white/10 rounded-xl text-emerald-300">
+                            <FileSpreadsheet class="w-6 h-6" />
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg text-white">Import Barang Inventaris</h3>
+                            <p class="text-xs text-indigo-200">Khusus format Excel (.xlsx / .xls) dari template resmi sistem</p>
+                        </div>
+                    </div>
+                    <button type="button" @click="closeImportModal" class="p-1.5 rounded-lg text-indigo-200 hover:text-white hover:bg-white/10 transition-colors">
+                        <X class="w-6 h-6" />
+                    </button>
+                </div>
+
+                <!-- Body -->
+                <form @submit.prevent="submitImport" class="p-6 overflow-y-auto flex-1 space-y-5">
+                    <!-- Step 1: Download Template -->
+                    <div
+                        :class="[
+                            'border rounded-xl p-4',
+                            canDownloadTemplate
+                                ? 'bg-indigo-50/70 border-indigo-100'
+                                : 'bg-amber-50/80 border-amber-200',
+                        ]"
+                    >
+                        <div class="flex items-start gap-3">
+                            <div
+                                :class="[
+                                    'w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5',
+                                    canDownloadTemplate ? 'bg-[#1e1b4b]' : 'bg-amber-500',
+                                ]"
+                            >
+                                1
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="text-sm font-bold text-gray-900">Unduh Template Excel Resmi</h4>
+
+                                <template v-if="canDownloadTemplate">
+                                    <p class="text-xs text-gray-600 mt-1 leading-relaxed">
+                                        Isi data pada sheet <strong class="text-gray-800">Data_Barang</strong>. Pilih <strong class="text-gray-800">Area Penempatan</strong> terlebih dahulu, lalu pilih <strong class="text-gray-800">Gudang</strong> pada kolom sebelahnya (dropdown otomatis menyesuaikan area). File di luar template resmi akan ditolak sistem.
+                                    </p>
+                                    <a
+                                        href="/inventory/import/template"
+                                        class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-white border border-indigo-200 hover:bg-indigo-100/60 text-[#1e1b4b] text-xs font-bold rounded-lg shadow-sm transition-colors"
+                                    >
+                                        <Download class="w-4 h-4 text-indigo-600" />
+                                        Download Template Excel (.xlsx)
+                                    </a>
+                                </template>
+
+                                <template v-else>
+                                    <p class="text-xs text-amber-800 mt-1 leading-relaxed">
+                                        <strong>Template belum dapat diunduh:</strong> Data master
+                                        <span v-if="locations.length === 0"><strong>Area Penempatan &amp; Gudang aktif</strong></span>
+                                        <span v-if="locations.length === 0 && categories.length === 0"> serta </span>
+                                        <span v-if="categories.length === 0"><strong>Kategori</strong></span>
+                                        masih kosong, sehingga dropdown di Excel belum tersedia. Buat minimal 1 Area Penempatan beserta Gudang di dalamnya terlebih dahulu.
+                                    </p>
+                                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                                        <Link
+                                            v-if="$page.props.auth?.user?.role === 'super_admin' && locations.length === 0"
+                                            href="/management/locations"
+                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1e1b4b] hover:bg-[#312e81] text-white text-xs font-bold rounded-lg shadow-sm transition-colors"
+                                        >
+                                            <MapPin class="w-3.5 h-3.5" />
+                                            Buat Area &amp; Gudang Dulu
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            disabled
+                                            class="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 border border-gray-200 text-gray-400 text-xs font-bold rounded-lg cursor-not-allowed"
+                                        >
+                                            <Download class="w-4 h-4" />
+                                            Download Template Excel (.xlsx)
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Upload Template -->
+                    <div class="border border-gray-200 rounded-xl p-4">
+                        <div class="flex items-start gap-3 mb-3">
+                            <div class="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                                2
+                            </div>
+                            <div>
+                                <h4 class="text-sm font-bold text-gray-900">Upload Template yang Sudah Diisi</h4>
+                                <p class="text-xs text-gray-500 mt-0.5">Format didukung: <strong>.xlsx</strong> atau <strong>.xls</strong> (Maks. 5MB).</p>
+                            </div>
+                        </div>
+
+                        <div
+                            @dragover.prevent="isImportDragOver = true"
+                            @dragleave.prevent="isImportDragOver = false"
+                            @drop.prevent="handleImportDrop"
+                            :class="[
+                                'relative border-2 border-dashed rounded-xl p-6 text-center transition-colors',
+                                isImportDragOver
+                                    ? 'border-[#312e81] bg-indigo-50/50'
+                                    : 'border-gray-200 hover:border-indigo-300 bg-gray-50/50',
+                            ]"
+                        >
+                            <input
+                                ref="importFileInput"
+                                type="file"
+                                accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                                @change="handleImportFileSelect"
+                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            />
+
+                            <div v-if="!importForm.file" class="flex flex-col items-center gap-2 pointer-events-none">
+                                <div class="p-3 bg-white rounded-full shadow-sm text-indigo-600 border border-gray-100">
+                                    <Upload class="w-6 h-6" />
+                                </div>
+                                <p class="text-sm font-semibold text-gray-700">
+                                    Klik untuk memilih atau tarik file Excel ke sini
+                                </p>
+                                <p class="text-xs text-gray-400">
+                                    Hanya file .xlsx / .xls dari template resmi
+                                </p>
+                            </div>
+
+                            <div v-else class="flex items-center justify-between gap-3 bg-white border border-emerald-200 rounded-lg p-3 relative z-10">
+                                <div class="flex items-center gap-3 min-w-0 text-left">
+                                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg flex-shrink-0">
+                                        <FileSpreadsheet class="w-5 h-5" />
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-bold text-gray-900 truncate">{{ importForm.file.name }}</p>
+                                        <p class="text-xs text-gray-400">{{ formatFileSize(importForm.file.size) }}</p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click.stop="clearImportFile"
+                                    class="px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-md transition-colors flex-shrink-0"
+                                >
+                                    Ganti
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Validation Error Alert -->
+                        <div v-if="importClientError || importForm.errors.file" class="mt-3 p-3.5 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5">
+                            <AlertCircle class="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                            <div class="text-xs text-red-700 font-medium whitespace-pre-line leading-relaxed">
+                                {{ importClientError || importForm.errors.file }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer Actions -->
+                    <div class="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                        <button type="button" @click="closeImportModal" class="px-5 py-2.5 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="!importForm.file || importForm.processing || !!importClientError"
+                            class="px-5 py-2.5 text-sm font-semibold text-white bg-[#1e1b4b] hover:bg-[#312e81] disabled:opacity-50 rounded-lg transition-colors flex items-center justify-center gap-2 min-w-[140px]"
+                        >
+                            <span v-if="importForm.processing" class="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
+                            {{ importForm.processing ? 'Memproses...' : 'Proses Import' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </DashboardLayout>
 </template>
 
 <script setup>
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
-import { ref, watch, onMounted } from 'vue';
+import { csrfHeaders } from '@/csrf';
+import { ref, computed, watch, onMounted } from 'vue';
 import Swal from 'sweetalert2';
+import { AlertCircle, Download, FileSpreadsheet, MapPin, Upload, Warehouse, X } from '@lucide/vue';
 
 const props = defineProps({
+    defaultLowStockThreshold: Number,
     spareParts: {
         type: Object,
         default: () => ({ data: [] })
@@ -523,13 +733,12 @@ const getConditionBadgeClass = (condition) => {
 };
 
 const getStatusBadgeClass = (item) => {
-    // Prioritas: jika barang sudah keluar (stock out), tampilkan Habis
-    if (item.is_available === false || item.is_available === 0) {
+    const qty = item.quantity ?? 1;
+    if (!item.is_available || qty <= 0) {
         return { text: 'Habis', class: 'inline-flex px-3 py-1 rounded-md text-[11px] font-semibold bg-[#fecaca] text-[#991b1b]' };
     }
     
-    const qty = item.quantity || 0;
-    if (qty <= 3) {
+    if (qty <= (item.category?.low_stock_threshold ?? props.defaultLowStockThreshold)) {
         return { text: 'Menipis', class: 'inline-flex px-3 py-1 rounded-md text-[11px] font-semibold bg-[#fef08a] text-[#854d0e]' };
     } else {
         return { text: 'Aman', class: 'inline-flex px-3 py-1 rounded-md text-[11px] font-semibold bg-[#dcfce7] text-[#166534]' };
@@ -555,6 +764,33 @@ const isAddModalOpen = ref(false);
 const isEditing = ref(false);
 const editId = ref(null);
 const imagePreview = ref(null);
+const selectedPlacement = ref('');
+
+const UNASSIGNED_PLACEMENT_LABEL = 'Belum Ditempatkan';
+
+const getLocationPlacementLabel = (loc) => {
+    return loc?.placement && loc.placement.trim() !== '' ? loc.placement.trim() : UNASSIGNED_PLACEMENT_LABEL;
+};
+
+const availablePlacements = computed(() => {
+    return [...new Set(props.locations.map((loc) => getLocationPlacementLabel(loc)))];
+});
+
+const filteredLocationsByPlacement = computed(() => {
+    if (!selectedPlacement.value) return [];
+    return props.locations.filter((loc) => getLocationPlacementLabel(loc) === selectedPlacement.value);
+});
+
+const onPlacementChange = () => {
+    const stillValid = filteredLocationsByPlacement.value.some((loc) => String(loc.id) === String(form.location_id));
+    if (!stillValid) {
+        form.location_id = '';
+    }
+};
+
+const canDownloadTemplate = computed(() => {
+    return props.categories.length > 0 && props.locations.length > 0;
+});
 
 const form = useForm({
     category_id: '',
@@ -575,6 +811,7 @@ const openAddModal = () => {
     editId.value = null;
     form.reset();
     form.quantity = 1;
+    selectedPlacement.value = '';
     imagePreview.value = null;
     isAddModalOpen.value = true;
 };
@@ -584,6 +821,7 @@ const openEditModal = (item) => {
     editId.value = item.id;
     form.category_id = item.category_id || '';
     form.location_id = item.location_id || '';
+    selectedPlacement.value = item.location ? getLocationPlacementLabel(item.location) : '';
     form.brand = item.brand;
     form.type = item.type;
     form.serial_number = item.serial_number || '';
@@ -603,6 +841,7 @@ const closeAddModal = () => {
         form.reset();
         form.quantity = 1;
         form._method = 'post';
+        selectedPlacement.value = '';
         imagePreview.value = null;
     }, 200);
     aiErrorMessage.value = '';
@@ -639,7 +878,8 @@ const processFileWithAI = async (file) => {
             method: 'POST',
             body: formData,
             headers: {
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                ...csrfHeaders(),
             }
         });
 
@@ -710,6 +950,94 @@ const submitForm = () => {
             preserveScroll: true,
         });
     }
+};
+
+// Import Excel Modal Logic
+const isImportModalOpen = ref(false);
+const isImportDragOver = ref(false);
+const importClientError = ref('');
+const importFileInput = ref(null);
+
+const importForm = useForm({
+    file: null,
+});
+
+const openImportModal = () => {
+    clearImportFile();
+    importForm.clearErrors();
+    isImportModalOpen.value = true;
+};
+
+const closeImportModal = () => {
+    isImportModalOpen.value = false;
+    setTimeout(() => {
+        clearImportFile();
+        importForm.clearErrors();
+    }, 200);
+};
+
+const validateExcelExtension = (file) => {
+    if (!file) return false;
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.xls')) {
+        importClientError.value = 'Format file ditolak! Hanya file Excel (.xlsx atau .xls) yang diperbolehkan.';
+        importForm.file = null;
+        return false;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        importClientError.value = 'Ukuran file melebihi batas maksimal 5MB.';
+        importForm.file = null;
+        return false;
+    }
+    importClientError.value = '';
+    importForm.clearErrors();
+    importForm.file = file;
+    return true;
+};
+
+const handleImportFileSelect = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+        validateExcelExtension(file);
+    }
+};
+
+const handleImportDrop = (event) => {
+    isImportDragOver.value = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+        validateExcelExtension(file);
+    }
+};
+
+const clearImportFile = () => {
+    importForm.file = null;
+    importClientError.value = '';
+    if (importFileInput.value) {
+        importFileInput.value.value = '';
+    }
+};
+
+const formatFileSize = (bytes) => {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const submitImport = () => {
+    if (!importForm.file) return;
+    importForm.post('/inventory/import', {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            closeImportModal();
+            Toast.fire({
+                icon: 'success',
+                title: 'Data barang berhasil diimport dari Excel',
+            });
+        },
+    });
 };
 
 const deleteItem = (item) => {

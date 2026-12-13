@@ -24,7 +24,8 @@ it('sends magic link for valid and active email', function () {
     $response->assertSessionHas('success');
     
     Mail::assertSent(MagicLoginMail::class, function ($mail) use ($user) {
-        return $mail->hasTo($user->email);
+        return $mail->hasTo($user->email)
+            && hash('sha256', $mail->token) === $user->fresh()->login_token;
     });
     
     $this->assertNotNull($user->fresh()->login_token);
@@ -61,7 +62,7 @@ it('does not send magic link for inactive user', function () {
 it('logs in user with valid token', function () {
     $user = User::factory()->create([
         'is_active' => true,
-        'login_token' => 'valid-token-123',
+        'login_token' => hash('sha256', 'valid-token-123'),
         'login_token_expires_at' => now()->addMinutes(15),
     ]);
 
@@ -74,12 +75,16 @@ it('logs in user with valid token', function () {
     $this->assertNull($user->login_token);
     $this->assertNull($user->login_token_expires_at);
     $this->assertNotNull($user->last_login_at);
+
+    auth()->logout();
+    $this->get('/verify-login/valid-token-123')->assertRedirect('/login');
+    $this->assertGuest();
 });
 
 it('fails to log in with expired token', function () {
     $user = User::factory()->create([
         'is_active' => true,
-        'login_token' => 'expired-token-123',
+        'login_token' => hash('sha256', 'expired-token-123'),
         'login_token_expires_at' => now()->subMinutes(5),
     ]);
 
@@ -93,7 +98,7 @@ it('fails to log in with expired token', function () {
 it('fails to log in if user becomes inactive before clicking link', function () {
     $user = User::factory()->create([
         'is_active' => false,
-        'login_token' => 'valid-token-but-inactive',
+        'login_token' => hash('sha256', 'valid-token-but-inactive'),
         'login_token_expires_at' => now()->addMinutes(15),
     ]);
 
