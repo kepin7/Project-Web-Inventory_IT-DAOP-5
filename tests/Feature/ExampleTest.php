@@ -1,7 +1,12 @@
 <?php
 
-test('the dashboard redirects guests to login', function () {
-    $response = $this->get('/');
+use Inertia\Testing\AssertableInertia as Assert;
 
-    $response->assertRedirect('/login');
+test('guests see the existing dashboard without internal activity history', function () {
+    $this->get('/')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Index')
+            ->where('auth.user', null)
+            ->has('totalSpareParts')
+            ->has('chartData')
+            ->has('activities', 0));
 });

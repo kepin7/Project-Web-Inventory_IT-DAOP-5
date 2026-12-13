@@ -29,9 +29,10 @@ Route::post('/logout', function () {
     return redirect('/');
 })->middleware('auth')->name('logout');
 
+Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
 // Auth only: Inventory & Stock Movement (Super Admin + Admin)
 Route::middleware(['auth', 'role:super_admin,admin'])->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/export/{format}', [ExportController::class, 'export'])->middleware('throttle:6,1,exports')->name('export');
     Route::get('/api/stock-items', [StockMovementController::class, 'items']);
     Route::get('/api/stock-movement/{transaction_id}', [StockMovementController::class, 'show']);

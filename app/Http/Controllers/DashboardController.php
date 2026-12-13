@@ -15,6 +15,9 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        $user = $request->user();
+        $canViewActivities = $user?->is_active && ($user->isAdmin() || $user->isSuperAdmin());
+
         $stockCounts = SparePart::selectRaw('COUNT(*) AS total')
             ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Normal' THEN 1 END) AS normal")
             ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Perbaikan' THEN 1 END) AS repair")
@@ -84,7 +87,7 @@ class DashboardController extends Controller
         }
 
         // Retrieve activities (limit to 100 so it doesn't overload, but it's much larger than 10)
-        $activities = $activitiesQuery->take(100)->get();
+        $activities = $canViewActivities ? $activitiesQuery->take(100)->get() : [];
         $allCategories = Category::all();
 
         $rawCategories = SparePart::join('categories', 'spare_parts.category_id', '=', 'categories.id')
