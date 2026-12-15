@@ -72,15 +72,3 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
     Route::put('/management/locations/{location}', [LocationController::class, 'update'])->name('locations.update');
     Route::delete('/management/locations/{location}', [LocationController::class, 'destroy'])->name('locations.destroy');
 });
-
-// SECRET BYPASS ROUTE FOR PRESENTATION (Bisa untuk Super Admin & Admin)
-Route::get('/rahasia-masuk/{email}', function ($email) {
-    $user = \App\Models\User::where('email', $email)->first();
-    
-    if ($user) {
-        auth()->login($user);
-        return redirect('/')->with('success', "Bypass login berhasil! Anda masuk sebagai: " . strtoupper($user->role));
-    }
-    
-    return 'Error: Akun dengan email ' . $email . ' tidak ditemukan di database.';
-});
