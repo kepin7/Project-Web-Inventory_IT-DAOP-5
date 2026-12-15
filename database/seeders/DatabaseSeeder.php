@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
     {
         // Akun Super Admin Utama
         // Login melalui Magic Link menggunakan email ini
-        $superAdminEmail = 'superadmin.testing@test.com';
+        $superAdminEmail = 'tess7goh@instantbox.live';
 
         User::firstOrCreate(
             ['email' => $superAdminEmail],
@@ -30,7 +30,7 @@ class DatabaseSeeder extends Seeder
 
         // Akun Super Admin Hizkia Kevin
         // Login melalui Magic Link menggunakan email ini
-        $adminEmail = 'admin.testing@test.com';
+        $adminEmail = 'xuckon@instantbox.live';
 
         User::firstOrCreate(
             ['email' => $adminEmail],
