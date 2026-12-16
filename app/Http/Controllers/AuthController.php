@@ -41,29 +41,22 @@ class AuthController extends Controller
 
         return redirect()->back()->with('success', 'Jika email Anda terdaftar dan aktif, kami telah mengirimkan tautan masuk ke email tersebut.');
     }
-
-    /** Verifikasi token dari klik email */
+    
+   /** Verifikasi token dari klik email */
     public function verifyLogin(string $token)
     {
-        $user = DB::transaction(function () use ($token) {
-            $user = User::where('login_token', hash('sha256', $token))
-                ->where('login_token_expires_at', '>', now())
-                ->where('is_active', true)
-                ->lockForUpdate()
-                ->first();
-
-            $user?->update([
-                'login_token' => null,
-                'login_token_expires_at' => null,
-                'last_login_at' => now(),
-            ]);
-
-            return $user;
-        });
+        $user = User::where('login_token', hash('sha256', $token))
+            ->where('login_token_expires_at', '>', now())
+            ->where('is_active', true)
+            ->first();
 
         if (! $user) {
             return redirect('/login')->with('error', 'Tautan masuk tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.');
         }
+
+        $user->update([
+            'last_login_at' => now(),
+        ]);
 
         // Login user
         auth()->login($user);
