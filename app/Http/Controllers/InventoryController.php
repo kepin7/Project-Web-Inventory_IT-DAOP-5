@@ -146,6 +146,7 @@ class InventoryController extends Controller
         ]);
 
         $validated['quantity'] = $validated['quantity'] ?? 1;
+        $validated['is_available'] = $validated['quantity'] > 0;
 
         if ($request->hasFile('image')) {
             $validated['image'] = $request->file('image')->store('spare_parts', 'public');
@@ -192,6 +193,7 @@ class InventoryController extends Controller
         ]);
 
         $validated['quantity'] = $validated['quantity'] ?? 1;
+        $validated['is_available'] = $validated['quantity'] > 0;
 
         if ($request->hasFile('image')) {
             if ($sparePart->image) {

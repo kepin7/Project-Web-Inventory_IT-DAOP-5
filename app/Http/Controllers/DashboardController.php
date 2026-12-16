@@ -19,10 +19,10 @@ class DashboardController extends Controller
         $canViewActivities = $user?->is_active && ($user->isAdmin() || $user->isSuperAdmin());
 
         $stockCounts = SparePart::selectRaw('COUNT(*) AS total')
-            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Normal' THEN 1 END) AS normal")
-            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Perbaikan' THEN 1 END) AS repair")
-            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND `condition` = 'Rusak' THEN 1 END) AS broken")
-            ->selectRaw('COUNT(CASE WHEN is_available = 0 THEN 1 END) AS unavailable')
+            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND COALESCE(quantity, 1) > 0 AND `condition` = 'Normal' THEN 1 END) AS normal")
+            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND COALESCE(quantity, 1) > 0 AND `condition` = 'Perbaikan' THEN 1 END) AS repair")
+            ->selectRaw("COUNT(CASE WHEN is_available = 1 AND COALESCE(quantity, 1) > 0 AND `condition` = 'Rusak' THEN 1 END) AS broken")
+            ->selectRaw('COUNT(CASE WHEN is_available = 0 OR COALESCE(quantity, 1) <= 0 THEN 1 END) AS unavailable')
             ->first();
         $totalSpareParts = (int) $stockCounts->total;
 

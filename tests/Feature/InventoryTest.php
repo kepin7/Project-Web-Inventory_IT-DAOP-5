@@ -123,3 +123,99 @@ it('can create and update a spare part with quantity', function () {
         'quantity' => 20,
     ]);
 });
+
+it('syncs stock availability and dashboard operational readiness after stock out and inventory quantity edit', function () {
+    $category = Category::factory()->create(['low_stock_threshold' => 3]);
+    $location = Location::factory()->create();
+
+    $this->actingAs($this->admin)->post('/inventory', [
+        'category_id' => $category->id,
+        'location_id' => $location->id,
+        'brand' => 'Razer',
+        'type' => 'Mouse',
+        'condition' => 'Normal',
+        'quantity' => 5,
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $mouse = SparePart::where('brand', 'Razer')->firstOrFail();
+
+    $this->get('/')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        ->where('totalSpareParts', 1)
+        ->where('normalCount', 1)
+        ->where('habisCount', 0)
+    );
+
+    $this->actingAs($this->admin)->post('/stock-movement', [
+        'type' => 'out',
+        'pic_name' => 'Keuangan',
+        'date' => now()->format('Y-m-d H:i:s'),
+        'destination' => 'Keuangan',
+        'quantity' => 5,
+        'spare_part_ids' => [$mouse->id],
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $this->assertDatabaseHas('spare_parts', [
+        'id' => $mouse->id,
+        'quantity' => 0,
+        'is_available' => false,
+    ]);
+
+    $this->get('/')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        ->where('totalSpareParts', 1)
+        ->where('normalCount', 0)
+        ->where('habisCount', 1)
+    );
+
+    $this->actingAs($this->admin)->put("/inventory/{$mouse->id}", [
+        'category_id' => $category->id,
+        'location_id' => $location->id,
+        'brand' => 'Razer',
+        'type' => 'Mouse',
+        'condition' => 'Normal',
+        'quantity' => 10,
+    ])->assertRedirect()->assertSessionHas('success');
+
+    $this->assertDatabaseHas('spare_parts', [
+        'id' => $mouse->id,
+        'quantity' => 10,
+        'is_available' => true,
+    ]);
+
+    expect($mouse->fresh()->groupedStockStatus())->toBe('Aman');
+
+    $this->get('/inventory?status=aman')
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->has('spareParts.data', 1)
+            ->where('spareParts.data.0.id', $mouse->id)
+        );
+
+    $this->get('/inventory?status=habis')
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->has('spareParts.data', 0)
+        );
+
+    $this->get('/')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        ->where('totalSpareParts', 1)
+        ->where('normalCount', 1)
+        ->where('habisCount', 0)
+    );
+});
+
+it('does not count zero quantity items as normal on dashboard', function () {
+    $category = Category::factory()->create();
+    $location = Location::factory()->create();
+
+    SparePart::factory()->create([
+        'category_id' => $category->id,
+        'location_id' => $location->id,
+        'condition' => 'Normal',
+        'quantity' => 0,
+        'is_available' => true,
+    ]);
+
+    $this->get('/')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        ->where('totalSpareParts', 1)
+        ->where('normalCount', 0)
+        ->where('habisCount', 1)
+    );
+});
